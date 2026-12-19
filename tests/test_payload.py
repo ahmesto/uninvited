@@ -95,17 +95,18 @@ class StoreTests(unittest.TestCase):
         self.store.record(make_knock(b"x", raw=b"A" * 9000))
         self.assertEqual(self.rows("select length(raw) from payloads")[0][0], payload.MAX_RAW)
 
-    def test_a_full_table_stops_storing_new_payloads_but_keeps_counting_old_ones(self):
+    def test_a_full_table_evicts_the_least_repeated_instead_of_going_blind(self):
         old = payload.MAX_PAYLOADS
         payload.MAX_PAYLOADS = 2
         try:
             self.store.record(make_knock(b"1"))
+            self.store.record(make_knock(b"1"))        # repeated: count 2, worth keeping
             self.store.record(make_knock(b"2"))
-            self.store.record(make_knock(b"3"))        # over the cap
-            self.store.record(make_knock(b"1"))        # known, still counted
+            self.store.record(make_knock(b"3"))        # over the cap: evicts the count-1 entry
         finally:
             payload.MAX_PAYLOADS = old
-        self.assertEqual(self.rows("select count(*) from payloads")[0][0], 2)
+        shas = {r[0] for r in self.rows("select sha from payloads")}
+        self.assertEqual(shas, {payload.key(b"1"), payload.key(b"3")})
         self.assertEqual(self.rows("select count(*) from knocks")[0][0], 4)
         self.assertEqual(self.rows(
             f"select count from payloads where sha='{payload.key(b'1')}'")[0][0], 2)

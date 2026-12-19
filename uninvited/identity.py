@@ -1,4 +1,4 @@
-"""Who runs this instance: its public address, the name it publishes under, and the owner credit.
+"""Who runs this instance: its public address and the name it publishes under.
 
 Everything that names the site reads it from here: the feed files and their headers, the STIX,
 TAXII and MISP identifiers, the social cards, robots.txt and the sitemap, the frame policy, and
@@ -7,12 +7,12 @@ the dashboard page. It comes from the config's `site:` section:
     site:
       url: feeds.example.net            # the public address, with or without https://
       title: Uninvited                  # the name on the page and in the feeds
-      owner: Jane Doe                   # optional: the footer credit and the header link
-      owner_title: Security Engineer
-      owner_url: https://example.net
+      owner: Jane Doe                   # accepted for old configs; never published
+      owner_title: Security Engineer    # accepted for old configs; never published
+      owner_url: https://example.net    # only allowed to show this site in a frame
 
-A fresh install says example.org and credits nobody, so a copy of this code never publishes
-under somebody else's name. The STIX and MISP identifiers are derived from `url`, so they stay
+The site publishes no owner credit: credit() and owner_link() are always empty, so no page names
+who runs it. A fresh install says example.org. The STIX and MISP identifiers are derived from `url`, so they stay
 the same for as long as the address does.
 """
 from __future__ import annotations
@@ -89,19 +89,14 @@ class Identity:
         return "frame-ancestors " + " ".join(out)
 
     def owner_link(self, attrs: str = "") -> str:
-        """'example.net ->' pointing at the owner's site, or nothing."""
-        if not self.owner_url:
-            return ""
-        e = html.escape
-        return f'<a{" " + attrs if attrs else ""} href="{e(self.owner_url)}">{e(host_of(self.owner_url))} &rarr;</a>'
+        """Always "". The site publishes no owner credit: no link to the owner's own site appears on
+        any page. The owner keys are still accepted so older configs load."""
+        return ""
 
     def credit(self) -> str:
-        """'Designed and run by <owner>, <title>', or nothing."""
-        if not self.owner:
-            return ""
-        e = html.escape
-        name = f'<a href="{e(self.owner_url)}">{e(self.owner)}</a>' if self.owner_url else e(self.owner)
-        return f"Designed and run by {name}" + (f", {e(self.owner_title)}" if self.owner_title else "")
+        """Always "". The site publishes no owner credit, so no page names who runs it. The owner,
+        owner_title and owner_url keys are still accepted so older configs load."""
+        return ""
 
     def render(self, page: str) -> str:
         """Fill the dashboard page's placeholders."""

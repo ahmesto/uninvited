@@ -1,0 +1,50 @@
+title: SMBv1 turned on from a command line
+id: 1597b6d5-43a6-4b8b-9cdf-541ae3a53a2a
+status: experimental
+description: >
+  Basis: the SMB decoy (uninvited/smbpot.py, where enabled) answers the legacy SMBv1 negotiate that
+  old worms and exploit kits start with, and records the dialect list and the commands it sends. SMBv1 is off
+  by default on current Windows because that dialect carries the flaws behind MS17-010 (EternalBlue), so a
+  machine that is serving it was changed on purpose. Re-enabling it from PowerShell, the feature tools or the
+  registry is a step toward lateral movement and is rare in a healthy estate. Written from what the decoy
+  models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+  - attack.lateral-movement
+  - attack.t1210
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  powershell:
+    CommandLine|contains|all:
+      - 'Set-SmbServerConfiguration'
+      - 'EnableSMB1Protocol'
+      - '$true'
+  feature:
+    CommandLine|contains|all:
+      - '/enable-feature'
+      - 'SMB1Protocol'
+  optional_feature:
+    CommandLine|contains|all:
+      - 'Enable-WindowsOptionalFeature'
+      - 'SMB1Protocol'
+  registry:
+    CommandLine|contains|all:
+      - 'LanmanServer\Parameters'
+      - 'SMB1'
+      - 'REG_DWORD'
+      - '/d 1'
+  condition: powershell or feature or optional_feature or registry
+falsepositives:
+  - Enabling SMBv1 for an old printer, scanner or appliance that cannot speak a newer dialect. Common in labs, and the exception should be tracked and short.
+level: medium
+fields:
+  - User
+  - ParentImage
+  - CommandLine

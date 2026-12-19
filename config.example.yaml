@@ -17,6 +17,10 @@ dashboard:
   # attacking into the RDP username, which would publish this connection.
   hide:
     - 203.0.113.10          # YOUR public address. This one is a documentation address.
+  # Your own private networks (a VPN, the sensor's LAN). An address in one of them that a
+  # visitor types, or a decoy prints, is replaced by "a private address" and no part is shown.
+  # own_networks:
+  #   - 10.1.2.0/24
 
 database: /var/lib/uninvited/uninvited.db
 ssh_host_key: /var/lib/uninvited/ssh_host_rsa_key
@@ -25,6 +29,24 @@ max_connections: 400
 feed_size: 100
 board_size: 30
 
+# What is kept of commands typed into the pretend shells (SSH, Telnet). Every line is answered; these
+# only bound what is written, per address, so a loader repeating one line thousands of times costs a
+# few rows and a counter. A left-out line is still counted (table cmd_repeats, the session's
+# `collapsed`). A line that touches planted bait, tries to stay, or names a new download address or
+# file is always kept. 0 turns a limit off.
+shell:
+  record:
+    repeat_keep: 5          # the same line from one address is stored this many times an hour
+    per_minute: 120         # command rows stored per address per minute
+    per_hour: 1500          # command rows stored per address per hour
+  reply_delay_ms: 0         # pause before each Telnet reply, to slow loaders down (0 to 2000)
+
+# Files a decoy saw written or uploaded (bytes echoed into a file, a here-document). Kept as bytes in the
+# database, one row per SHA-256: never run, never written out as files, never served.
+artifacts:
+  max_bytes: 262144         # bytes kept of one file (0 keeps the hash and the names only)
+  max_rows: 20000           # distinct files kept; past this the oldest, least-repeated go
+
 feed:
   # Never published, however many events they log. Private addresses are
   # already excluded automatically, so only put public ones here. Use exact
@@ -32,9 +54,22 @@ feed:
   exclude:
     - 203.0.113.10/32       # YOUR public address, as an exact /32
 
+# Optional detection files built from what the decoys recorded: Sigma, Suricata and YARA rules and an
+# indicator export, served under /feed/detections/ (see docs/detections.md). Off unless detections is
+# true. Not the same block as `feed` above.
+# feeds:
+#   detections: false
+#   detections_min_sources: 3     # different addresses before something becomes a rule (2 to 1000)
+#   detections_days: 30           # how far back the rules look (1 to 90)
+
 geoip:
   city_db: /var/lib/GeoIP/GeoLite2-City.mmdb
   asn_db: /var/lib/GeoIP/GeoLite2-ASN.mmdb
+
+# The two lookups the process makes on its own. Both are on unless set to false here.
+# classify:
+#   rdns: true      # reverse DNS on visitor addresses, to recognise research scanners by name
+#   tor: true       # download the Tor exit list at start and every six hours
 
 site:
   # Who this instance is. Everything that names the site reads it from here: the page, the feed
@@ -51,6 +86,20 @@ site:
   # (RFC 9116). Leave it out and that file is simply not served. A https:// address
   # or a mailto: address.
   # security_contact: mailto:security@example.org
+  # Where the decoy server is, for the globe on the home page: a mark labeled "Decoy server" and
+  # arcs from each visitor to it. Optional; leave it out and the globe draws no mark and no arcs.
+  # City or region level only: the data centre's city, never a home address. The point is rounded
+  # to whole degrees (about 100 km) before it is published, and the label is shown as written.
+  # sensor:
+  #   label: Amsterdam                 # a city or region, at most 40 characters
+  #   lat: 52.4
+  #   lon: 4.9
+  # The map on /live reads a separate setting for the point its arcs run to: lat and lng (not lon),
+  # rounded to one decimal place before it is published. Region level only, as above. Left out,
+  # that map draws no arcs.
+  # origin:
+  #   lat: 52.4
+  #   lng: 4.9
   # Content-Security-Policy: "report" only reports violations in the browser console,
   # "enforce" blocks them. Start with report, check the console on every tab, then enforce.
   csp: report
@@ -61,6 +110,7 @@ services:
     banner: SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.10
   - proto: TNET
     port: 2323
+    # reply_delay_ms: 150   # this service's own pause before each shell reply; default is shell.reply_delay_ms
   - proto: FTP
     port: 2121
   - proto: HTTP
@@ -69,14 +119,26 @@ services:
     port: 2525
   - proto: RDP
     port: 33890            # the RDP decoy listens here, the gateway forwards 3389 to it
+    # cert_dir: /var/lib/uninvited   # optional: where rdp_cert.pem and rdp_key.pem are kept (default: beside ssh_host_key)
   - proto: SMB
     port: 4445
+    # rich: true           # the fuller file-server decoy (smbpot.py). smb1: true (default) draws EternalBlue tools but looks unpatched
   - proto: SIP
     port: 5060
     udp: true
+    # rich: true           # the Asterisk-style phone system (sippot.py)
+  - proto: VNC             # VNC. Forward WAN 5900 to this port. auth: vnc (a password that never works) or none (an open, empty desktop).
+    port: 5900
+    auth: vnc
+    enabled: false
+  - proto: MQTT            # message broker. Forward WAN 1883 to this port. auth: open, creds (with users:) or closed.
+    port: 1883
+    auth: open
+    bait: true
+    enabled: false
   - proto: MODBUS
-    port: 5020             # the gateway forwards 502 to it, once you add that forward
-    enabled: false         # off until the forward exists and the identity is agreed
+    port: 5020             # forward WAN 502 to this port
+    enabled: false         # off by default
     identity:              # what the decoy says it is. CHANGE IT: these values are public with the
                            # code, so a sensor that keeps them can be found by searching for them.
                            # The same goes for every identity and model below (the check warns).
@@ -131,3 +193,80 @@ services:
   - proto: MCP               # AI tool server and model API. Forward WAN 3000 to this port.
     port: 8085
     enabled: false
+  - proto: IIS               # Windows web server (IIS with ASP.NET), the target of NemesIIS. Forward WAN 80 or 8443 to this port.
+    port: 8086
+    enabled: false
+  - proto: LLM               # exposed AI model server (Ollama). Forward WAN 11434 to this port.
+    port: 8087
+    enabled: false
+  - proto: LLM               # the same decoy answering as llama.cpp. Pick a free WAN port to forward here.
+    port: 8088
+    flavor: llamacpp
+    enabled: false
+  - proto: CLOUD             # Docker Engine API. Forward WAN 2375 to this port.
+    port: 2375
+    service: docker
+    enabled: false
+  - proto: CLOUD             # cloud instance metadata, for forwarded requests. Not meant to be on the internet.
+    port: 8089
+    service: metadata
+    enabled: false
+  - proto: CLOUD             # Jenkins with the script console open. Pick a free WAN port to forward here.
+    port: 8091
+    service: jenkins
+    enabled: false
+  - proto: CLOUD             # Gitea.
+    port: 3001
+    service: gitea
+    enabled: false
+  - proto: CLOUD             # GitLab.
+    port: 8092
+    service: gitlab
+    enabled: false
+  - proto: PORTAL            # admin portals (VPN gateways, Exchange, Confluence, WordPress, Grafana, NAS ...). `auto` picks the product by path and Host.
+    port: 8095               # forward WAN 8443 here. One portal per port is also possible: service: fortigate, port 8120 ... (see docs/PORTALS.md)
+    service: auto
+    enabled: false
+  - proto: PORTAL
+    port: 8120
+    service: fortigate       # the gateway products are HTTPS: a self-signed certificate is kept in cert_dir. Forward WAN 443 or 10443 here.
+    enabled: false
+  - proto: MYSQL             # MySQL. Forward WAN 3306 here. flavor: mysql8 | mysql57 | mariadb; auth: native | sha2; accept: weak | none | any
+    port: 3306
+    enabled: false
+  - proto: PGSQL             # PostgreSQL. Forward WAN 5432 here. auth: md5 | scram | password; accept: weak | none | any
+    port: 5432
+    enabled: false
+  - proto: MSSQL             # SQL Server. Forward WAN 1433 here. accept: weak | none | any
+    port: 1433
+    enabled: false
+  - proto: REDIS             # an open Redis. Forward WAN 6379 to this port. requirepass: "<planted value>" makes a protected face.
+    port: 6379
+    enabled: false
+  - proto: MONGO             # an open MongoDB. Forward WAN 27017 to this port. auth: true makes the planted login real.
+    port: 27017
+    enabled: false
+  - proto: ES                # an Elasticsearch node. Forward WAN 9200 to this port. version: "1.4.1" (old, the Groovy escape) or "7.17.9".
+    port: 9200
+    version: "1.4.1"
+    enabled: false
+  # Kubernetes and the kubelet speak TLS only, so these two listen with TLS (tls: true is the default for
+  # them) and keep a self-signed certificate in cert_dir (default: beside the SSH host key) so it survives a restart.
+  - proto: CLOUD             # Kubernetes API server. Forward WAN 6443 here.
+    port: 6443
+    service: kube
+    enabled: false
+  - proto: CLOUD             # kubelet. Forward WAN 10250 here.
+    port: 10250
+    service: kubelet
+    enabled: false
+
+# The vulnerability the page follows (Threat Intel, top of Overview; a line on Live). It is on by default
+# with the values below, so this block only matters to turn it off or to follow a different one.
+# spotlight:
+#   enabled: true
+#   name: NemesIIS
+#   cve: CVE-2026-142748
+#   disclosed: 2026-12-08        # counting starts at midnight UTC on this day
+#   until: ""                    # a date after which the card goes away; empty keeps it
+#   exploits: ["NemesIIS RCE (CVE-2026-142748)"]   # the exploit names counted (listeners.py HTTP_SIGNATURES)

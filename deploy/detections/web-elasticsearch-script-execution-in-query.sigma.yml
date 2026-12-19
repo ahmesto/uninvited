@@ -1,0 +1,46 @@
+title: Elasticsearch search request that carries a script or a Java runtime call
+id: 5da917c8-8b5a-4e63-b870-4ed33f39c8f1
+status: experimental
+description: >
+  Basis: the Elasticsearch decoy (uninvited/elasticpot.py) accepts a script in a search the way old versions
+  did (CVE-2014-3120, then CVE-2015-1427 with the Groovy sandbox escape), reads the script out, hands any
+  command in it to the pretend Linux shell and records "Elasticsearch Script RCE" or "Elasticsearch Script
+  Probe". A search with a script in the URL query, or one that names the Java runtime, has no reason to exist in
+  ordinary use. Bodies are not in web logs, so this rule only sees the query-string form (the GET variant
+  with source=); the Suricata rule in databases.rules reads the body too. Written from what the decoy models,
+  emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059
+  - attack.initial-access
+  - attack.t1190
+  - cve.2015-1427
+  - cve.2014-3120
+logsource:
+  category: webserver
+detection:
+  search:
+    cs-uri-stem|contains: '_search'
+  script_words:
+    cs-uri-query|contains:
+      - 'getRuntime'
+      - 'java.lang.Runtime'
+      - 'java.lang.ProcessBuilder'
+      - 'ProcessBuilder'
+      - 'script_fields'
+      - 'java.lang.Math'
+  condition: search and script_words
+falsepositives:
+  - Authorised vulnerability scanners that send the public proof of concept.
+  - Legitimate scripted queries (script_fields, script_score) sent as a URL query, which is rare because the body is the normal place. Check the source before dismissing a hit.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - cs-uri-query
+  - sc-status

@@ -1,0 +1,269 @@
+/* Uninvited Intel: /consoles. The wall: SRV-WEB04 and mail side by side, the Remote
+   Desktop login screen across the bottom, then the recent sessions table.
+   Markup from uninvited/pages_consoles.py; the panes themselves come from term.py and
+   are styled by term.css. consoles.js adds focus mode, the table filter and the
+   in-place phone picker. Under 768 px the page is cut down: one pane open, the others
+   folded to their bar, shorter screens, and the five newest sessions as two-line rows
+   with a link to every session; from 768 px nothing here applies.
+
+   Two layers:
+     components: the shared pieces this page uses (readout strip, panel, table, chips,
+       protocol tag, segmented control, empty state, caveat), written with :where() so
+       they carry no specificity and the shared component sheet wins once it exists;
+     pages: the layout of this page only. */
+@layer components {
+  :where(.num) { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+  :where(.mono) { font-family: var(--font-mono); }
+  :where(.dim) { color: var(--t-4); }
+  :where(.label) {
+    font-size: var(--fs-11); font-weight: var(--fw-semi); letter-spacing: var(--tr-label);
+    text-transform: uppercase; color: var(--t-3); margin: 0;
+  }
+
+  /* readout strip: label, value with its receipt, context */
+  :where(.ro-row) {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    margin-left: -24px; clip-path: inset(0 1px 0 0);
+  }
+  :where(.ro-row > .ro) { padding: 4px 24px 6px; box-shadow: inset -1px 0 0 var(--n-line); }
+  :where(.ro) { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  :where(.ro-l) {
+    font-size: var(--fs-11); font-weight: var(--fw-semi); letter-spacing: var(--tr-label);
+    text-transform: uppercase; color: var(--t-3);
+  }
+  :where(.ro-v) {
+    font-family: var(--font-display); font-size: clamp(24px, 1.8vw, 34px); font-weight: var(--fw-bold); line-height: 1.05;
+    letter-spacing: -.03em; color: var(--t-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding-bottom: 6px; margin-bottom: -6px;   /* room for the receipt underline, which overflow would clip */
+  }
+  :where(.ro.sm .ro-v) { font-size: var(--fs-18); }
+  :where(.ro-c) { font-size: var(--fs-12); color: var(--t-4); line-height: 1.4; }
+  :where(a.rcpt-n) {
+    color: inherit; text-decoration: underline dotted; text-decoration-color: var(--t-4);
+    text-underline-offset: 4px; text-decoration-thickness: 1px;
+  }
+  :where(a.rcpt-n:hover, a.rcpt-n[aria-expanded="true"]) { text-decoration-color: var(--t-1); }
+
+  /* panel, section head */
+  :where(.section) { margin-top: var(--s-7); }
+  :where(.section-h) {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: var(--s-4); margin-bottom: var(--s-4);
+  }
+  :where(.section-h p) { color: var(--t-3); margin: 4px 0 0; max-width: 70ch; }
+  :where(.h-2) { font-size: clamp(22px, 1.5vw, 28px); font-weight: var(--fw-bold); letter-spacing: -.025em; line-height: 1.15; color: var(--t-1); margin: 0; }
+  :where(.panel) {
+    position: relative; display: flex; flex-direction: column; min-width: 0;
+    border-top: 1px solid var(--n-line-strong);
+  }
+  :where(.panel-b) { padding: 16px 0; min-width: 0; }
+  :where(.panel-b.flush) { padding: 0; }
+  :where(.panel-f) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2);
+    padding: 12px 0 0; border-top: 1px solid var(--n-line); font-size: var(--fs-12); color: var(--t-4);
+  }
+
+  /* table */
+  :where(.tbl-wrap) { overflow-x: auto; }
+  :where(.tbl) { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-13); }
+  :where(.tbl th) {
+    position: sticky; top: 0; z-index: 1; height: 34px; padding: 0 12px; text-align: left; white-space: nowrap;
+    font-size: var(--fs-11); font-weight: var(--fw-semi); letter-spacing: var(--tr-label); text-transform: uppercase;
+    color: var(--t-4); background: var(--n-0); border-bottom: 1px solid var(--n-line);
+  }
+  :where(.tbl td) {
+    height: var(--row-h); padding: 6px 12px; border-bottom: 1px solid var(--n-line);
+    color: var(--t-2); vertical-align: middle; white-space: nowrap;
+  }
+  :where(.tbl tr:last-child td) { border-bottom: 0; }
+  :where(.tbl th:first-child, .tbl td:first-child) { padding-left: 0; }
+  :where(.tbl th:last-child, .tbl td:last-child) { padding-right: 0; }
+  :where(.tbl .r) { text-align: right; }
+  :where(.tbl .m) { font-family: var(--font-mono); font-size: 12px; }
+  :where(.tbl .t1) { color: var(--t-1); }
+  :where(.tbl .clip) { max-width: 0; width: 34%; overflow: hidden; text-overflow: ellipsis; }
+  :where(.tbl.dense td) { height: 34px; padding-top: 4px; padding-bottom: 4px; }
+  :where(.tbl tbody tr:hover td) { background: rgba(255, 255, 255, .025); }
+
+  /* ink: blue for what we built, amber for what visitors typed */
+  :where(.decoy) { color: var(--decoy); }
+  :where(.shell) { color: var(--shell); }
+
+  /* a visitor: a.b.c.x and country */
+  :where(a.ip) { color: var(--t-2); text-decoration: none; white-space: nowrap; }
+  :where(a.ip .mono) { font-size: 12px; }
+  :where(a.ip .iso) { color: var(--t-4); font: var(--fw-medium) 11px/1 var(--font-mono); }
+  :where(a.ip:hover) { color: var(--t-1); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* chips, protocol tag, segmented control */
+  :where(.chip) {
+    display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px;
+    border-radius: var(--r-pill); border: 1px solid var(--n-line-strong); background: var(--n-3);
+    font: var(--fw-medium) 11.5px/1 var(--font-sans); color: var(--t-2); white-space: nowrap;
+  }
+  /* the label over a page title is plain small capitals, not a pill (shell.css says the same for
+     pages without this sheet; this layer comes later, so it is repeated here) */
+  .ph-eyebrow .chip { height: auto; padding: 0; border: 0; background: none; color: var(--t-3); font: var(--fw-semi) var(--fs-11)/1.4 var(--font-sans); letter-spacing: var(--tr-label); }
+  :where(.ptag) {
+    display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px 0 6px; border-radius: 4px;
+    background: var(--n-3); border: 1px solid var(--n-line); font: var(--fw-medium) 10.5px/1 var(--font-mono);
+    color: var(--t-2); white-space: nowrap; flex: none;
+  }
+  :where(.ptag)::before { content: ""; width: 3px; height: 10px; border-radius: 1px; background: var(--p-remote); }
+  :where(.ptag[data-p="IIS"])::before { background: var(--p-web); }
+  :where(.seg) {
+    display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 2px; gap: 2px;
+    border-radius: var(--r-1); background: var(--n-0); border: 1px solid var(--n-line);
+  }
+  :where(.seg button) {
+    height: 26px; padding: 0 10px; border: 0; border-radius: 4px; background: none; cursor: pointer;
+    font: var(--fw-medium) var(--fs-12)/1 var(--font-sans); color: var(--t-3);
+  }
+  :where(.seg button:hover) { color: var(--t-1); }
+  :where(.seg button[aria-pressed="true"]) { background: var(--n-4); color: var(--t-1); box-shadow: var(--sh-1); }
+  :where(.seg button:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* empty state (a fact, never a promise) and caveat */
+  :where(.empty) {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px 0;
+  }
+  :where(.empty b) { font-size: var(--fs-13); color: var(--t-2); font-weight: var(--fw-semi); }
+  :where(.empty span) { font-size: var(--fs-12); color: var(--t-4); max-width: 60ch; line-height: 1.55; }
+  :where(.caveat) {
+    margin: 0; font-size: var(--fs-12); color: var(--t-4); line-height: 1.55;
+    padding-left: 10px; border-left: 2px solid var(--n-line-strong);
+  }
+}
+
+@layer pages {
+  .cw-ro { margin-top: var(--s-2); }
+
+  /* the wall */
+  .cw-wall {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-box); margin-top: var(--s-5);
+    scroll-margin-top: 16px;
+  }
+  .cw-slot { min-width: 0; }
+  .cw-slot:only-child, .cw-slot-rdp { grid-column: 1 / -1; }
+  .cw-pick { grid-column: 1 / -1; justify-self: start; }
+
+  /* a pane foot carries the protocol, the visitor and the 24 h tally */
+  .cw-wall .term-bar { flex-wrap: wrap; row-gap: 6px; }
+  .cw-from { white-space: nowrap; }
+  .cw-count { color: var(--t-4); white-space: nowrap; }
+  .cw-screen > .cw-empty { margin: 16px 0; background: none; }
+
+  /* the Remote Desktop login screen: counts and the newest attempts, no screen */
+  .cw-rdp-b {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s-5);
+    padding: 18px 16px 12px;
+  }
+  .cw-rdp-ro { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px 20px; align-content: start; }
+  .cw-rdp-list ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .cw-rdp-list li {
+    display: flex; align-items: center; gap: 12px; padding: 7px 0;
+    border-bottom: 1px solid var(--n-line); font-size: var(--fs-12);
+  }
+  .cw-rdp-list li:last-child { border-bottom: 0; }
+  .cw-rdp-b .caveat { grid-column: 1 / -1; }
+  .term .cw-rdp-truth { position: static; margin: 0; padding: 10px 16px 12px; }
+  .term .cw-rdp-truth::after { display: none; }
+
+  /* focus mode (consoles.js): one pane takes the full width, the others fold to their chrome */
+  .cw-wall.is-focus { grid-template-columns: minmax(0, 1fr); }
+  .cw-slot.is-focused { order: -1; }
+  .cw-slot.is-min > .term { cursor: pointer; box-shadow: none; }
+  .cw-slot.is-min > .term > :not(.term-chrome) { display: none; }
+  .cw-slot.is-min > .term > .term-chrome { border-bottom: 0; }
+  .cw-slot.is-min:hover > .term { border-color: var(--n-edge); }
+  .cw-fbtn {
+    height: 24px; padding: 0 8px; border-radius: var(--r-1); border: 1px solid transparent; background: none;
+    color: var(--t-3); font: var(--fw-medium) var(--fs-12)/1 var(--font-sans); cursor: pointer;
+  }
+  .cw-fbtn:hover { color: var(--t-1); background: var(--n-4); }
+  .cw-fbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* recent sessions */
+  #sessions .tbl-wrap { max-height: 560px; overflow: auto; }
+  .cw-tbl tr[hidden] { display: none; }
+  .cw-pad { margin: 16px; }
+
+  /* phone-only pieces: the machine picker, the short session list and its link */
+  .cw-pick, .cw-mlist, .cw-all { display: none; }
+
+  @media (max-width: 1100px) {
+    .cw-wall { grid-template-columns: minmax(0, 1fr); }
+    .cw-rdp-b { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 767px) {
+    .cw-fbtn { display: none; }
+    .cw-ro-x, .cw-wide, #cw-rec-seg, .cw-count { display: none; }
+    #sessions { margin-top: var(--s-6); }
+
+    /* the wall: one machine open, the others folded to their chrome bar. Without JavaScript the
+       lead pane is open and a picker link opens another by :target; consoles.js does the same
+       with classes, in place. Folded bars keep their height, so nothing below moves. */
+    .cw-wall { gap: 8px; margin-top: var(--s-4); }
+    .cw-pick { display: inline-flex; }
+    .cw-pick a {
+      display: inline-flex; align-items: center; height: 40px; padding: 0 12px; border-radius: 4px;
+      font: var(--fw-medium) var(--fs-12)/1 var(--font-sans); color: var(--t-3); text-decoration: none;
+    }
+    .cw-pick a[aria-current="true"] { background: var(--n-4); color: var(--t-1); box-shadow: var(--sh-1); }
+    .cw-pick a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .cw-wall:not(.is-picked) .cw-slot:not(.is-lead) > .term:not(:target) > :not(.term-chrome),
+    .cw-wall:not(.is-picked):has(.term:target) .cw-slot.is-lead > .term:not(:target) > :not(.term-chrome),
+    .cw-wall.is-picked .cw-slot.is-off > .term > :not(.term-chrome) { display: none; }
+    .cw-wall:not(.is-picked) .cw-slot:not(.is-lead) > .term:not(:target) > .term-chrome,
+    .cw-wall.is-picked .cw-slot.is-off > .term > .term-chrome { border-bottom: 0; }
+    .cw-wall.is-picked .cw-slot.is-off > .term { cursor: pointer; box-shadow: none; }
+    .cw-wall .term-screen.term-h-500 { height: 230px; }
+    .cw-wall .term-tm { display: none; }
+    .cw-rdp-list li:nth-child(n+4) { display: none; }
+    .cw-wall .cw-slot-rdp .term-chrome .term-os { display: block; }   /* names the folded bar */
+    /* the Remote Desktop bar: its name on a line of its own under the machine and the chips, so it is
+       read whole at 360 px; the bar is the same height folded or open, so nothing below moves */
+    .cw-wall .cw-slot-rdp .term-chrome {
+      flex-wrap: wrap; height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; row-gap: 4px;
+    }
+    .cw-wall .cw-slot-rdp .term-chrome .term-os { order: 1; flex: 1 0 100%; }
+
+    /* tap targets: a session row and a Remote Desktop attempt hold one link each (the visitor), so
+       the whole row is that link; the visitor in a pane foot takes a 40 px tall area */
+    .cw-mlist li, .cw-rdp-list li { position: relative; }
+    .cw-rdp-list li { min-height: 40px; }
+    .cw-mlist a.ip::after, .cw-rdp-list a.ip::after { content: ""; position: absolute; inset: 0; }
+    .cw-mlist a.ip:focus-visible, .cw-rdp-list a.ip:focus-visible { outline: none; }
+    .cw-mlist a.ip:focus-visible::after, .cw-rdp-list a.ip:focus-visible::after {
+      outline: 2px solid var(--focus); outline-offset: -2px;
+    }
+    .cw-from a.ip { display: inline-block; padding: 12px 0; margin: -12px 0; position: relative; z-index: 3; }
+    /* a wrapped pane bar: the replay button on its own line clears the visitor link's padding above
+       and the foot below, so its 40 px area (term.css) is whole */
+    .cw-wall .term-bar { row-gap: 18px; padding-bottom: 6px; }
+    .cw-wall .term-btn { z-index: 4; }
+
+    /* recent sessions: the five newest as two-line rows, then a link to every session */
+    #sessions .tbl-wrap { display: none; }
+    .cw-mlist { display: block; list-style: none; margin: 0; padding: 0; }
+    .cw-mlist li { padding: 8px 16px; border-bottom: 1px solid var(--n-line); font-size: var(--fs-12); min-width: 0; }
+    .cw-mlist li:last-child { border-bottom: 0; }
+    .cw-ml-1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+    .cw-ml-1 .mono { font-size: 12px; }
+    .cw-ml-n { margin-left: auto; white-space: nowrap; }
+    .cw-ml-2 { display: block; margin-top: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cw-ml-cmd { font-size: 12px; }
+    .cw-all { display: flex; }
+  }
+  @media (max-width: 560px) {
+    .cw-wall .term-chrome .term-os { display: none; }
+    .cw-count { flex-basis: 100%; }
+    .cw-rdp-list li { flex-wrap: wrap; gap: 4px 12px; }
+  }
+  @media print {
+    .cw-pick, .cw-fbtn, #cw-rec-seg, .cw-mlist, .cw-all { display: none; }
+    .cw-slot.is-min > .term > :not(.term-chrome) { display: block; }
+    #sessions .tbl-wrap { display: block; }
+    #sessions .tbl-wrap { max-height: none; overflow: visible; }
+  }
+}

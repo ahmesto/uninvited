@@ -1,0 +1,28 @@
+title: File written under the hidden WinHost staging folder
+id: e71af5bb-15af-463e-ba62-602e223e38f2
+status: experimental
+description: >
+  Basis: the staging write-test seen on the IIS decoy (see winhost-staging-folder.sigma.yml and
+  uninvited/nemesiis.py): a visitor made C:\ProgramData\WinHost, hid it, wrote a test file and removed it. This
+  is the file_event view of the same folder, for hosts that log file creation instead of, or as well as,
+  command lines. Written from what the decoy recorded, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+  - uninvited/nemesiis.py
+tags:
+  - attack.collection
+  - attack.t1074.001
+  - attack.defense-evasion
+  - attack.t1564.001
+logsource:
+  category: file_event
+  product: windows
+detection:
+  folder:
+    TargetFilename|contains: '\ProgramData\WinHost\'
+  condition: folder
+falsepositives:
+  - A product that really installs into a folder called WinHost; baseline your own estate first.
+level: high

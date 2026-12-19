@@ -1,0 +1,32 @@
+title: Local account created with net user /add
+id: a1b947c2-cfef-4f9a-878d-1e0526ec0e1c
+status: experimental
+description: >
+  Basis: the Windows decoy shell (uninvited/winshell.py) keeps the accounts a visitor adds with net user /add
+  for the rest of that visit, and writes each one down; the feed labels net user /add and net localgroup as
+  persistence (uninvited/nemesiis.py, intent "persist"). On its own a new local account is worth a look.
+  Pair it with the localgroup rule in this folder: an account added and then put in the administrators
+  group is the pattern. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.t1136.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  image:
+    Image|endswith:
+      - '\net.exe'
+      - '\net1.exe'
+  add:
+    CommandLine|contains|all:
+      - ' user '
+      - ' /add'
+  condition: image and add
+falsepositives:
+  - Provisioning scripts and help desk tools that create local accounts; allow-list the parent process.
+level: medium

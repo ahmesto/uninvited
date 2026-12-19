@@ -96,7 +96,9 @@ class CameraTests(unittest.TestCase):
     def test_unknown_paths_are_a_404_with_the_vendor_banner(self):
         reply, _ = personas.camera(req("GET", "/nothing-here"), {"server": "App-webs/"})
         self.assertEqual(reply.status, 404)
-        self.assertIn(b"App-webs/", reply.body)
+        # Updated: a real App-webs device does not print its banner in the body; it sends it in the header.
+        self.assertIn(b"Access Error: 404 -- Not Found", reply.body)
+        self.assertIn(b"Server: App-webs/\r\n", reply.render("App-webs/"))
 
 
 class RouterTests(unittest.TestCase):
@@ -237,6 +239,120 @@ class ReplyTests(unittest.TestCase):
             self.assertEqual(int(re.search(rb"Content-Length: (\d+)", head).group(1)), len(body))
             self.assertLess(len(raw), 4096)
             self.assertIn(b"Connection: close", head)
+
+
+FIXED = 1796990400.0                       # Fri, 11 Dec 2026 12:00:00 GMT
+FIXED_DATE = "Fri, 11 Dec 2026 12:00:00 GMT"
+
+
+def head_names(raw):
+    head = raw.partition(b"\r\n\r\n")[0].decode("latin-1").split("\r\n")[1:]
+    return [line.split(":", 1)[0] for line in head]
+
+
+class StackFidelityTests(unittest.TestCase):
+    """Each decoy sends the headers, header order and error bodies of the server it names."""
+
+    def render(self, reply, banner):
+        return reply.render(banner, now=FIXED)
+
+    def test_date_is_present_and_well_formed(self):
+        iis_reply = personas.iis(req("GET", "/"), {})[0]
+        cases = [(personas.camera(req("GET", "/x"), {})[0], "App-webs/"),
+                 (personas.router(req("GET", "/x"), {})[0], "mini_httpd/1.19 19dec2003"),
+                 (personas.mcp(req("GET", "/x"), {})[0], "uvicorn"),
+                 (personas.not_found("nginx/1.24.0 (Ubuntu)"), "nginx/1.24.0 (Ubuntu)"),
+                 (iis_reply, personas.IIS_SERVER)]
+        for reply, banner in cases:
+            raw = self.render(reply, banner).decode("latin-1")
+            m = re.search(r"^date: ([^\r\n]+)", raw, re.I | re.M)
+            self.assertIsNotNone(m, banner)
+            self.assertEqual(m.group(1), FIXED_DATE, banner)
+            self.assertRegex(m.group(1), r"^[A-Z][a-z]{2}, \d\d [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d GMT$")
+
+    def test_the_clock_is_the_default_source(self):
+        saved = personas.clock
+        personas.clock = lambda: FIXED
+        try:
+            raw = personas.not_found("nginx/1.24.0 (Ubuntu)").render("nginx/1.24.0 (Ubuntu)")
+        finally:
+            personas.clock = saved
+        self.assertIn(f"Date: {FIXED_DATE}".encode(), raw)
+
+    def test_header_order_per_persona(self):
+        nginx = personas.not_found("nginx/1.24.0 (Ubuntu)")
+        self.assertEqual(head_names(self.render(nginx, "nginx/1.24.0 (Ubuntu)")),
+                         ["Server", "Date", "Content-Type", "Content-Length", "Connection"])
+        iis = personas.iis(req("GET", "/default.aspx"), {})[0]
+        self.assertEqual(head_names(self.render(iis, personas.IIS_SERVER)),
+                         ["Content-Type", "Server", "X-AspNet-Version", "X-Powered-By", "Date",
+                          "Content-Length", "Connection"])
+        uv = personas.not_found("uvicorn", "/zzz")
+        self.assertEqual(head_names(self.render(uv, "uvicorn")),
+                         ["date", "server", "content-length", "content-type", "connection"])
+        mini = personas.router(req("GET", "/zzz"), {})[0]
+        self.assertEqual(head_names(self.render(mini, "mini_httpd/1.19 19dec2003")),
+                         ["Server", "Content-Type", "Date", "Connection", "Content-Length"])
+        ok = personas.router(req("GET", "/login"), {})[0]
+        self.assertEqual(head_names(self.render(ok, "mini_httpd/1.19 19dec2003")),
+                         ["Server", "Content-Type", "Date", "Last-Modified", "Accept-Ranges",
+                          "Connection", "Content-Length"])
+        cam = personas.camera(req("GET", "/zzz"), {})[0]
+        self.assertEqual(head_names(self.render(cam, "App-webs/")),
+                         ["Date", "Server", "Content-Length", "Content-Type", "Connection"])
+
+    def test_nginx_404_body_is_the_real_one(self):
+        body = personas.not_found("nginx/1.24.0 (Ubuntu)").body
+        self.assertEqual(body, b"<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n"
+                               b"<center><h1>404 Not Found</h1></center>\r\n"
+                               b"<hr><center>nginx/1.24.0 (Ubuntu)</center>\r\n</body>\r\n</html>\r\n")
+
+    def test_uvicorn_404_is_json_and_ollama_paths_get_plain_text(self):
+        r = personas.mcp(req("GET", "/zzz"), {})[0]
+        self.assertEqual((r.status, r.content_type), (404, "application/json"))
+        self.assertEqual(json.loads(r.body), {"detail": "Not Found"})
+        for path in ("/api/nothing", "/v1/nothing"):
+            r = personas.mcp(req("GET", path), {})[0]
+            self.assertEqual((r.status, r.body, r.content_type),
+                             (404, b"404 page not found", "text/plain; charset=utf-8"), path)
+
+    def test_a_wrong_method_on_an_mcp_route_is_a_json_405(self):
+        r = personas.mcp(req("GET", "/mcp"), {})[0]
+        self.assertEqual((r.status, json.loads(r.body)), (405, {"detail": "Method Not Allowed"}))
+        self.assertEqual(dict(r.headers)["Allow"], "POST")
+
+    def test_mini_httpd_pages_name_the_banner(self):
+        r = personas.router(req("GET", "/nothing"), {})[0]
+        self.assertEqual(r.status, 404)
+        self.assertIn(b"File not found.", r.body)
+        self.assertIn(b"mini_httpd/1.19 19dec2003</A></ADDRESS>", r.body)
+        self.assertTrue(r.body.startswith(b"<HTML><HEAD><TITLE>404 Not Found</TITLE></HEAD>\n"))
+        r = personas.router(req("GET", "/"), {})[0]
+        self.assertEqual(r.status, 401)
+        self.assertIn(b"mini_httpd/1.19", r.body)
+        self.assertNotIn(b"nginx", r.body)
+
+    def test_the_camera_pages_are_vendor_style_and_never_nginx(self):
+        for path in ("/nothing", "/ISAPI/x", "/cgi-bin/x.cgi"):
+            r = personas.camera(req("GET", path), {})[0]
+            self.assertIn(b"Access Error: " + str(r.status).encode(), r.body, path)
+            self.assertNotIn(b"nginx", r.body)
+
+    def test_every_error_body_agrees_with_its_server_header(self):
+        for banner in ("nginx/1.24.0 (Ubuntu)", "mini_httpd/1.19 19dec2003", "uvicorn", personas.IIS_SERVER, "App-webs/"):
+            for status in (401, 403, 404, 405):
+                r = personas.error_page(status, banner, "/x")
+                self.assertLess(len(r.body), 2048)
+                if "nginx" in banner:
+                    self.assertIn(banner.encode(), r.body)
+                for other in ("nginx", "mini_httpd", "IIS"):
+                    if other.lower() not in banner.lower():
+                        self.assertNotIn(other.encode(), r.body, (banner, status))
+
+    def test_a_hostile_path_cannot_break_out_of_the_mini_httpd_page(self):
+        r = personas.error_page(401, "mini_httpd/1.19 19dec2003", "/<script>\r\nSet-Cookie: x</script>")
+        self.assertNotIn(b"<script>", r.body)
+        self.assertLess(len(r.render("mini_httpd/1.19 19dec2003")), 2048)
 
 
 class ClassificationTests(unittest.TestCase):

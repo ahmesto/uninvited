@@ -10,12 +10,15 @@ no dependency that can go down and take the panel with it.
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
 import time
 from typing import Any
 
 from .classify import MIRAI_PAIRS
+
+log = logging.getLogger("uninvited.analyze")
 
 # Credentials that name the product they ship on. Knowing these is the
 # difference between logging a string and reading the ecosystem.
@@ -97,7 +100,8 @@ def _style(creds: set[str]) -> tuple[str, str]:
         return "replay", "replaying leaked credentials rather than guessing"
     targets = {t for t in (_target_of(c) for c in creds) if t}
     if targets:
-        return "targeted", "hunting " + ", ".join(sorted(targets)[:2])
+        # " as well as ", not a comma or "and": a target's own name can hold "and" ("CI and source control").
+        return "targeted", "hunting " + " as well as ".join(sorted(targets)[:2])
     return "dictionary", "working a common-password dictionary"
 
 
@@ -134,13 +138,22 @@ def clusters(store, hours: int = 24, min_score: float = 2.2,
     try:
         fingerprints = store.actor_hasshes(hours)
     except Exception:
-        pass
+        log.debug("no fingerprints for the campaign list", exc_info=True)
     for ip in fingerprints:
         by_ip.setdefault(ip, set())
     if not by_ip:
         return []
 
+    # How rare a pair is, is measured over every host that tried it. A host from a hidden network or
+    # private or reserved space is then never a member (Store.shown): it is left out before grouping,
+    # so a group is only ever made of hosts that may be published.
     weight = _idf(by_ip)
+    keep = getattr(store, "ip_shown", None)
+    if callable(keep):
+        by_ip = {ip: v for ip, v in by_ip.items() if keep(ip)}
+        fingerprints = {ip: v for ip, v in fingerprints.items() if keep(ip)}
+        if not by_ip:
+            return []
     ips = list(by_ip)
     parent = {ip: ip for ip in ips}
     size = dict.fromkeys(ips, 1)

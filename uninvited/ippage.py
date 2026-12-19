@@ -124,7 +124,7 @@ header{{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:8px
 .brand{{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-weight:700;letter-spacing:2.5px;font-size:13px;color:var(--text)}}
 .brand i{{display:inline-block;width:8px;height:15px;background:#dc2626}}
 nav{{display:flex;flex-wrap:wrap;border:1px solid var(--edge);font-size:11px;letter-spacing:1px}}nav a{{padding:9px 16px;white-space:nowrap;border-right:1px solid var(--edge)}}nav a:last-child{{border-right:none}}
-.wrap{{display:flex;flex-wrap:wrap;gap:40px;padding:32px 20px 0;align-items:flex-start;max-width:1400px;margin:0 auto}}
+.wrap{{display:flex;flex-wrap:wrap;gap:40px;padding:32px 20px 0;align-items:flex-start;max-width:2400px;margin:0 auto}}
 .main{{flex:3 1 600px;min-width:0}}aside{{flex:2 1 360px;min-width:0}}
 .ttl{{font-size:11px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase}}
 .ip{{font-family:var(--mono);font-size:34px;font-weight:700;letter-spacing:-.02em;word-break:break-all}}
@@ -138,12 +138,24 @@ code{{display:block;font-family:var(--mono);font-size:12px;color:var(--text2);ba
 .card{{border:1px solid var(--edge);background:#0f0f11}}.card img{{display:block;width:100%;height:auto}}
 footer{{margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:12px 20px;border-top:1px solid var(--rule);font-size:11px;color:var(--dim)}}
 @media (max-width:700px){{.facts{{grid-template-columns:1fr 1fr}}.ip{{font-size:26px}}.score{{font-size:40px}}}}
+body{{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,Roboto,Helvetica,Arial,sans-serif;font-size:14px}}
+header{{padding:0 28px;min-height:68px;border-bottom:none}}
+nav{{border:1px solid rgba(255,255,255,.07);border-radius:999px;background:#111114;padding:3px;gap:2px;font-size:13px;letter-spacing:0}}
+nav a{{border-right:none;border-radius:999px;padding:7px 16px;color:#a1a1a8;text-transform:none}}nav a:hover{{background:rgba(255,255,255,.07);color:var(--text)}}
+.wrap{{padding:34px 28px 0}}
+.ttl{{font-size:12px;font-weight:600;letter-spacing:.08em}}
+.ip,.score{{font-weight:600}}
+.pill{{border-radius:999px;padding:3px 10px}}
+.acts a{{border:none;border-radius:999px;background:rgba(255,255,255,.07);padding:10px 18px}}.acts a:hover{{background:rgba(255,255,255,.12)}}
+code{{border-radius:12px;background:#0b0b0e}}
+.card{{border-radius:20px;overflow:hidden;border-color:rgba(255,255,255,.07)}}
+footer{{border-top:none;padding:12px 28px}}
 </style>
 </head>
 <body>
 <header>
 <a class="brand" href="/">{e(brand.upper())}<i></i></a>
-<nav><a href="/#live">LIVE</a><a href="/#intel">THREAT INTEL</a><a href="/#use">USE IT</a><a href="/#build">ABOUT</a><a href="/week">THIS WEEK</a></nav>
+<nav><a href="/live#live">Live</a><a href="/live#intel">Threat Intel</a><a href="/live#use">Use it</a><a href="/live#build">About</a><a href="/week">This week</a></nav>
 {ident.owner_link('style="margin-left:auto;font-size:12.5px;border-bottom:1px solid #55555a"')}
 </header>
 <div class="wrap">
@@ -169,8 +181,8 @@ footer{{margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-betwee
 <div class="acts">
 <a href="/api/lookup?ip={e(ip)}">JSON</a>
 <a href="/feed/attackers-7d.stix.json">STIX feed</a>
-<a href="/#ip={e(ip)}">Open in the dashboard</a>
-<a href="/#ip={e(ip)}">Report a wrong entry</a>
+<a href="/live#ip={e(ip)}">Open in the dashboard</a>
+<a href="/live#ip={e(ip)}">Report a wrong entry</a>
 </div>
 {f'<div style="margin-top:14px;font-size:11px;color:var(--dim)">Block it, once, with nftables:</div><code>{e(nft)}</code>' if found else ""}
 </div>
@@ -187,7 +199,9 @@ footer{{margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-betwee
     return body
 
 
-def card_svg(d: dict[str, Any], site: str, brand: str) -> str:
+def card_svg(d: dict[str, Any], site: str, brand: str, path: str | None = None) -> str:
+    """The share card. Its foot names where the visitor page is: `path` (/ip/{key}, the key the server
+    made), never the address itself; without one, the site alone."""
     e = html.escape
     a = d.get("actor") or {}
     ip = d.get("ip") or ""
@@ -206,13 +220,14 @@ def card_svg(d: dict[str, Any], site: str, brand: str) -> str:
 <text x="84" y="384" fill="#c4c4c8" font-family="DejaVu Sans, Arial, sans-serif" font-size="30">{e(line1)}</text>
 <text x="84" y="436" fill="#8b8b90" font-family="DejaVu Sans, Arial, sans-serif" font-size="25">{e(line2)}</text>
 <line x1="0" y1="{H - 70}" x2="{W}" y2="{H - 70}" stroke="#26262a"/>
-<text x="84" y="{H - 28}" fill="#8b8b90" font-family="DejaVu Sans, Arial, sans-serif" font-size="22">{e(site)}/ip/{e(ip)}</text>
+<text x="84" y="{H - 28}" fill="#8b8b90" font-family="DejaVu Sans, Arial, sans-serif" font-size="22">{e(site)}{e(path or "")}</text>
 <text x="{W - 84}" y="{H - 28}" fill="#6b7280" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" text-anchor="end">evidence, not an accusation</text>
 </svg>"""
 
 
-def card_png(d: dict[str, Any], site: str, brand: str) -> bytes | None:
-    """The same card drawn with Pillow, the way the home-page card is. None when Pillow is missing."""
+def card_png(d: dict[str, Any], site: str, brand: str, path: str | None = None) -> bytes | None:
+    """The same card drawn with Pillow, the way the home-page card is (`path` as in card_svg). None when
+    Pillow is missing."""
     try:
         from PIL import Image, ImageDraw
     except Exception:
@@ -253,7 +268,7 @@ def card_png(d: dict[str, Any], site: str, brand: str) -> bytes | None:
     for i, ln in enumerate(lines[:3]):
         dr.text((84, 410 + i * 34), ln, font=f_v, fill=MUTED)
     dr.line([(0, H - 70), (W, H - 70)], fill=(38, 38, 42))
-    dr.text((84, H - 50), f"{site}/ip/{ip}", font=f_small, fill=MUTED)
+    dr.text((84, H - 50), f"{site}{path or ''}", font=f_small, fill=MUTED)
     tail = "evidence, not an accusation"
     dr.text((W - 84 - dr.textlength(tail, font=f_small), H - 50), tail, font=f_small, fill=DIM)
     buf = io.BytesIO()

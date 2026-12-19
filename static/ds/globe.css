@@ -1,0 +1,77 @@
+/* Uninvited Intel: globe.css. The replay globe and the traffic chart.
+   Pairs with static/ds/globe.js, static/ds/chart.js and uninvited/chartsvg.py.
+   Every data block reserves its size before any script runs. */
+
+@layer components {
+  /* ---------- globe ---------- */
+  .globe-fig { margin: 0; min-width: 0; }
+  .globe-wrap { position: relative; }
+
+  /* the box is square before the canvas exists, so nothing moves when it arrives */
+  .globe-box {
+    position: relative; width: 100%; max-width: 700px; margin: 0 auto;
+    aspect-ratio: 1 / 1; touch-action: pan-y; cursor: grab;
+  }
+  .globe-box.is-drag { cursor: grabbing; }
+  .globe-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* The pill says Replay: the globe plays recorded events, it is not a live feed. */
+  .globe-pill {
+    position: absolute; top: 4px; left: 0; z-index: 1;
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px;
+    border: 1px solid var(--n-line-strong); border-radius: var(--r-pill); background: rgba(12, 12, 14, .7);
+    font: var(--fw-semi) 11px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--t-2);
+  }
+  .globe-pill::before {
+    content: ""; width: 0; height: 0; flex: none;
+    border-style: solid; border-width: 4px 0 4px 7px; border-color: transparent transparent transparent var(--t-3);
+  }
+
+  .globe-cap { max-width: 700px; margin: var(--s-2) auto 0; }
+  .globe-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .globe-note { margin-top: 6px; }
+
+  /* the legend is a list; its marks are the inks globe.js draws: grey a connection, amber a typed
+     command, red with a ring a named exploit, decoy blue the decoy server */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-12); color: var(--t-3); }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--lc); }
+  .legend .lg-conn { --lc: var(--viz-4); }
+  .legend .lg-shell { --lc: var(--shell); }
+  .legend .lg-exploit { --lc: var(--signal-text); box-shadow: 0 0 0 2px var(--n-0), 0 0 0 3px var(--lc); width: 6px; height: 6px; margin: 1px; }
+  .legend .lg-sensor { --lc: var(--decoy); width: 7px; height: 7px; margin: 1px; border-radius: 1px; transform: rotate(45deg); }
+
+  .globe-pause {
+    font: var(--fw-medium) var(--fs-12)/1 var(--font-sans); color: var(--t-2);
+    padding: 6px 10px; border-radius: var(--r-1); border: 1px solid var(--n-edge); background: transparent; cursor: pointer;
+  }
+  .globe-pause:hover { background: var(--n-4); color: var(--t-1); }
+  .globe-pause:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .globe-pause[hidden] { display: none; }
+
+  /* ---------- traffic chart ---------- */
+  .chart { position: relative; width: 100%; min-width: 0; }
+  .chart-area { color: var(--signal-text); }
+  .ch-svg { display: block; width: 100%; overflow: visible; }
+  .ch-svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
+  .ch-grid { stroke: rgba(255, 255, 255, .06); stroke-width: 1; }
+  .ch-base { stroke: rgba(255, 255, 255, .14); stroke-width: 1; }
+  .ch-peak-t { fill: var(--t-2); font: var(--fw-medium) 10.5px var(--font-mono); }
+  .ch-hover { stroke: rgba(255, 255, 255, .35); stroke-width: 1; stroke-dasharray: 2 3; }
+  .chart-ax {
+    display: flex; justify-content: space-between; gap: 8px; margin-top: 6px;
+    font: 10.5px/1 var(--font-mono); color: var(--t-4); white-space: nowrap;
+  }
+  .ch-tip {
+    position: absolute; top: 0; left: 0; z-index: var(--z-popover); pointer-events: none;
+    background: var(--n-3); border: 1px solid var(--n-line-strong); border-radius: var(--r-1); box-shadow: var(--sh-2);
+    padding: 7px 9px; font-size: var(--fs-12); color: var(--t-2); white-space: nowrap;
+  }
+  .ch-tip[hidden] { display: none; }
+  .ch-tip b { color: var(--t-1); font-weight: var(--fw-semi); }
+  .ch-tip .dim { color: var(--t-4); }
+
+  @media (max-width: 420px) {
+    .chart-ax span:nth-child(even) { visibility: hidden; }
+  }
+}

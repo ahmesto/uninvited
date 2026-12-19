@@ -1,0 +1,235 @@
+/* Uninvited Intel: /ip/{key}, one visitor. Markup from uninvited/pages_ip.py; the
+   replay pane comes from term.py (term.css); the shared panel, table, chips and
+   readout strip come from the shared component sheets. Only this page's layout is
+   here, under the pages layer, with every class prefixed ipx-. No horizontal
+   overflow from 320 px: long commands, addresses and URLs wrap or clip inside
+   their own box. */
+@layer pages {
+  /* head: the page head, then chips and the copy buttons */
+  .ipx-head .ph-title { font-family: var(--font-mono); letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .ipx-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-3); }
+  .ipx-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .ipx-tools { display: flex; gap: 8px; }
+  .ipx-tools[hidden] { display: none; }
+  .ipx .chip.is-quiet { color: var(--t-4); }
+  .ipx .chip.is-on { color: var(--signal-text); border-color: var(--signal-line); background: var(--signal-wash); }
+  .ipx .btn {
+    height: 30px; padding: 0 12px; border-radius: var(--r-1); border: 1px solid var(--n-line-strong);
+    background: var(--n-3); color: var(--t-1); font: var(--fw-medium) var(--fs-13)/1 var(--font-sans); cursor: pointer;
+  }
+  .ipx .btn:hover { background: var(--n-4); }
+  .ipx .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .ipx .btn:disabled { opacity: .6; cursor: default; }
+
+  .ipx-strip { margin-top: var(--s-5); }
+
+  /* panels */
+  .ipx-grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gap); margin-top: var(--s-5); align-items: start; }
+  .ipx-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .ipx-main, .ipx-aside { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+  .ipx-row { margin-top: var(--gap); }
+  .ipx-grid .panel, .ipx-row .panel { scroll-margin-top: 16px; }
+  .ipx .panel-h {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 0;
+    border-bottom: 1px solid var(--n-line);
+  }
+  .ipx .panel-t { margin: 0; font-size: var(--fs-13); font-weight: var(--fw-semi); color: var(--t-1); }
+  .ipx .panel-sub { font-size: var(--fs-12); color: var(--t-4); min-width: 0; overflow-wrap: anywhere; }
+  .ipx-sec { margin-top: var(--s-4); margin-bottom: 8px; }
+  .ipx-note { margin: 0 0 10px; color: var(--t-2); line-height: 1.55; font-size: var(--fs-13); }
+  .ipx-asof { margin-top: var(--s-6); font-size: var(--fs-12); }
+
+  /* the replay pane keeps the height term.css gives it */
+  .ipx-term .term { box-shadow: var(--sh-1); }
+  .ipx-term .term-screen { flex: 0 0 auto; }
+  .ipx-term .term-bar { flex-wrap: wrap; row-gap: 6px; }
+
+  /* scripts it sent: one row per distinct script, its lines behind a disclosure */
+  .ipx-scripts { margin-top: var(--s-4); }
+  .ipx-scripts ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .ipx-script { border-bottom: 1px solid var(--n-line); }
+  .ipx-script:last-child { border-bottom: 0; }
+  .ipx-script summary {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline;
+    padding: 9px 0; cursor: pointer; list-style: none;
+  }
+  .ipx-script summary::-webkit-details-marker { display: none; }
+  .ipx-script summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ipx-s-t { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .ipx-s-first { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ipx-s-m { font-size: var(--fs-12); color: var(--t-4); white-space: nowrap; }
+  .ipx-cmds {
+    margin: 0 0 10px; padding: 10px 12px 10px 34px; background: var(--term-ground); border: 1px solid var(--n-line);
+    border-radius: var(--r-1); font-size: 12px; line-height: 1.6;
+  }
+  .ipx-cmds .mono { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .ipx-s-links { display: flex; gap: 14px; margin: 0 0 10px; font-size: var(--fs-12); }
+  .ipx-jump { color: var(--t-2); }
+  .ipx-more { margin: 8px 0 0; font-size: var(--fs-12); }
+
+  /* profile */
+  .ipx-dl { margin: 0; }
+  .ipx-dl > div {
+    display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 9px 0;
+    border-bottom: 1px solid var(--n-line); align-items: baseline;
+  }
+  .ipx-dl > div:first-child { padding-top: 0; }
+  .ipx-dl dt { color: var(--t-4); font-size: var(--fs-13); }
+  .ipx-dl dd { margin: 0; color: var(--t-1); font-size: var(--fs-13); min-width: 0; overflow-wrap: anywhere; }
+  .ipx-addr { font-size: 12.5px; }
+  .ipx-wrap { overflow-wrap: anywhere; }
+  .ipx-sub { display: block; margin-top: 3px; font-size: var(--fs-12); }
+  .ipx-code {
+    margin: 0; padding: 10px 12px; background: var(--term-ground); border: 1px solid var(--n-line); border-radius: var(--r-1);
+    font: 12px/1.5 var(--font-mono); color: var(--t-2); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+
+  /* lists it is on */
+  .ipx-feeds { list-style: none; margin: 0 0 10px; padding: 0; }
+  .ipx-feeds li {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0;
+    border-bottom: 1px solid var(--n-line); font-size: var(--fs-13); min-width: 0;
+  }
+  .ipx-feeds li:last-child { border-bottom: 0; }
+
+  /* report */
+  .ipx-form { display: flex; flex-direction: column; gap: 8px; }
+  .ipx-form[hidden] { display: none; }
+  .ipx-form textarea {
+    width: 100%; min-height: 72px; resize: vertical; padding: 8px 10px; border-radius: var(--r-1);
+    border: 1px solid var(--n-line-strong); background: var(--n-1); color: var(--t-1);
+    font: var(--fs-13)/1.5 var(--font-sans);
+  }
+  .ipx-form textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .ipx-form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .ipx-msg { font-size: var(--fs-12); color: var(--t-3); }
+  .ipx-msg.is-err { color: var(--signal-text); }
+
+  /* what it did: the steps reached, then the hour by service table */
+  .ipx-phases { list-style: none; margin: 0 0 var(--s-4); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+  .ipx-phases li {
+    display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; border-left: 2px solid var(--n-line-strong);
+    font-size: var(--fs-12); min-width: 0;
+  }
+  .ipx-phases li b { color: var(--t-1); font-weight: var(--fw-medium); font-size: var(--fs-13); }
+  .ipx-phases li[data-ph="exploit"], .ipx-phases li[data-ph="reuse"] { border-left-color: var(--signal-text); }
+  .ipx-phases li[data-ph="shell"], .ipx-phases li[data-ph="persist"] { border-left-color: var(--shell); }
+  #did .tbl-wrap { max-height: 620px; overflow: auto; }
+  /* the older hourly rows: a plain disclosure, open with or without script */
+  .ipx-allh { margin-top: var(--s-3); }
+  .ipx-allh > summary {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; cursor: pointer;
+    color: var(--t-2); font-size: var(--fs-13); font-weight: var(--fw-medium);
+  }
+  .ipx-allh > summary:hover { color: var(--t-1); }
+  .ipx-allh > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ipx-allh[open] > summary { margin-bottom: 8px; }
+  .ipx-ph { font-size: var(--fs-12); color: var(--t-2); white-space: nowrap; }
+  .ipx-what { font-size: 12px; color: var(--t-2); }
+  .ipx-what[data-ph="shell"], .ipx-what[data-ph="persist"] { color: var(--shell); }
+  .ipx-what[data-ph="exploit"], .ipx-what[data-ph="reuse"] { color: var(--signal-text); }
+
+  /* logins and exploits */
+  /* Side by side only when each table has room for all its columns; the panel is half the page on wide screens. */
+  .ipx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s-4); }
+  .ipx-two .tbl-wrap { max-height: 420px; overflow: auto; }
+  .ipx-dls ul { list-style: none; margin: 0 0 8px; padding: 0; }
+  .ipx-dls li { padding: 5px 0; border-bottom: 1px solid var(--n-line); min-width: 0; }
+  .ipx-dls li:last-child { border-bottom: 0; }
+  .ipx-url, .ipx-dls .mono { font: 12px/1.5 var(--font-mono); color: var(--t-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+
+  @media (max-width: 1200px) {
+    .ipx-grid { grid-template-columns: minmax(0, 1fr); }
+    .ipx-two { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .ipx-head .ph-title { font-size: var(--fs-24); }
+    .ipx-script summary { grid-template-columns: minmax(0, 1fr); }
+    .ipx-s-m { white-space: normal; }
+    .ipx-dl > div { grid-template-columns: 90px minmax(0, 1fr); }
+    .ipx-term .term-chrome .term-os { display: none; }
+  }
+  /* phones: a shorter page. The head, the numbers and "What it did" come first; long tables show
+     their first rows and long lists their first items, the rest behind a phone-only toggle (a closed
+     <details> from pages_ip._pm). Without :has() nothing is hidden and the toggle is not shown.
+     Nothing here applies from 768 px up. */
+  .ipx-pm { display: none; }
+  @media (max-width: 767px) {
+    .ipx { display: flex; flex-direction: column; }
+    .ipx > * { order: 2; }
+    .ipx > .ipx-head, .ipx > .ipx-strip { order: 0; }
+    .ipx > .ipx-row { order: 1; margin-top: var(--s-4); }
+    .ipx-grid { margin-top: var(--gap); }
+    .ipx-strip { margin-top: var(--s-4); }
+    .ipx-meta { margin-top: var(--s-2); }
+
+    /* numbers: two to a row (.ro-row in shell.css), each context line kept to one line */
+    .ipx-strip .ro-c { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* the steps: two to a row */
+    .ipx-phases { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: var(--s-3); }
+    .ipx-phases li { padding: 6px 10px; }
+
+    /* the replay pane: shorter */
+    .ipx-term .term-screen { height: 240px; }
+    /* a wrapped pane bar: the replay button's 40 px area (term.css) clears the line above and the foot */
+    .ipx-term .term-bar { row-gap: 18px; padding-bottom: 6px; }
+    .ipx-term .term-btn { z-index: 4; }
+
+    /* table rows: one or two lines, the column name in small capitals before each value */
+    .ipx .ik-t tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 8px 0; }
+    .ipx .ik-t td, .ipx .ik-t.dense td {
+      display: inline-flex; align-items: baseline; gap: 6px; padding: 0; min-width: 0; max-width: 100%;
+    }
+    .ipx .ik-t td::before { font-size: 10px; }
+    .ipx .ik-t td > * { min-width: 0; }
+    .ipx .ik-t td.ik-lead { flex: 0 1 auto; }
+    /* What it did: hour, service, step and events on one line, the example below, clipped */
+    #did .ik-t td:not(.num)::before { content: none; }
+    #did .ik-t td:nth-child(4) { order: 1; }
+    #did .ik-t td:nth-child(3) { order: 2; margin-left: auto; }
+    #did .ik-t td.clip { order: 3; flex: 1 1 100%; }
+    #did .ik-t td.clip > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #did .ik-tbl { max-height: none; overflow: visible; }
+    .ipx-two .ik-tbl { max-height: none; overflow: visible; }
+
+    /* tap targets: a table row whose one link is its lead cell is that link as a whole (the link
+       stretched over the row); the copy buttons and the panel foot links are 40 px tall */
+    .ipx .ik-t tr { position: relative; }
+    .ipx .ik-t tr:not(:has(td:not(.ik-lead) a)) td.ik-lead a::after {
+      content: ""; position: absolute; inset: 0;
+    }
+    .ipx .ik-t tr:not(:has(td:not(.ik-lead) a)) td.ik-lead a:focus-visible { outline: none; }
+    .ipx .ik-t tr:not(:has(td:not(.ik-lead) a)) td.ik-lead a:focus-visible::after {
+      outline: 2px solid var(--focus); outline-offset: -2px;
+    }
+    .ipx .ik-t tr:has(td.ik-lead a) { min-height: 40px; }
+    .ipx .btn { height: 40px; }
+    .ipx .panel-f > a { display: inline-flex; align-items: center; min-height: 40px; }
+    /* a receipt number inside a sentence keeps its place; an invisible box 40 px tall, centred on
+       the line, takes the tap (the strip's numbers are whole tiles, shell.css) */
+    .ipx :not(.ro-v) > a.rcpt-n { position: relative; }
+    .ipx :not(.ro-v) > a.rcpt-n::after {
+      content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 40px; margin-top: -20px;
+    }
+
+    /* profile rows: tighter */
+    .ipx-dl > div { padding: 6px 0; }
+
+    /* the phone toggle */
+    @supports selector(:has(a)) {
+      .ipx-pm { display: block; margin-top: 8px; }
+      .ipx-pm:not([open]) .ipx-pm-less, .ipx-pm[open] .ipx-pm-more { display: none; }
+      .ipx-fold:not(:has(.ipx-pm[open])) .ipx-pmx,
+      .ipx-fold:not(:has(.ipx-pm[open])) .ipx-cut tbody tr:nth-child(n+6),
+      .ipx-fold:not(:has(.ipx-pm[open])) .ipx-cut3 > li:nth-child(n+4) { display: none; }
+      #report .ipx-pm { margin-top: -4px; }
+      /* the older hourly rows' own disclosure, shown once the phone toggle is open: 40 px tall */
+      .ipx-allh > summary { display: flex; min-height: 40px; padding: 0; }
+    }
+  }
+  @media print {
+    .ipx-tools, .ipx-form { display: none; }
+    #did .tbl-wrap, .ipx-two .tbl-wrap { max-height: none; overflow: visible; }
+  }
+}

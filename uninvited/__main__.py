@@ -15,43 +15,54 @@ import time
 
 import uvicorn
 
-from . import intel
+from . import honeytrap, intel
 from .app import Hub, build_app
 from .classify import Classifier, is_mirai_pair
-from .core import Knock, load_config, shipped
+from .core import (LEDGER, Knock, Ledger, ShellGate, apply_runtime, is_shell_event, load_config, shipped,
+                   strip_artifact_bytes)
 from .feeds import REFRESH_SECONDS, FeedCache
 from .identity import Identity
 from .geo import Geo
 from .listeners import LISTENERS, SipUdpProtocol
+from .potlisteners import LISTENERS as RICH_LISTENERS, SipPotUdpProtocol
 from .ssh_pot import SshPot
 from .store import Store
 
 log = logging.getLogger("uninvited")
+PRUNE_FIRST_DELAY = 600   # seconds after start before the first prune (then every 6 hours)
+LEDGER_SECONDS = 5        # how often the decoys' ledger (drops, sessions) is written when no knock does it
 
 
-async def run(config_path: str) -> None:
-    cfg = load_config(config_path)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-7s %(name)-14s %(message)s",
-    )
+def make_emit(store, geo, classifier, hub, hidden=frozenset(), loop=None, gate: ShellGate | None = None,
+              ledger: Ledger | None = None):
+    """The one funnel every listener's events go through: enrich, classify, persist, broadcast.
 
-    store = Store(cfg["database"])
-    geo = Geo(cfg["geoip"].get("city_db", ""), cfg["geoip"].get("asn_db", ""))
-    # The operator's own connection is shown as "this server" and never gets a place.
-    hidden = frozenset(str(a).strip() for a in ((cfg["dashboard"] or {}).get("hide") or []))
-    if store.forget_places(hidden):
-        log.info("cleared the stored place of the hidden addresses")
-    cls_cfg = cfg.get("classify") or {}
-    classifier = Classifier(
-        enable_rdns=cls_cfg.get("rdns", True),
-        enable_tor=cls_cfg.get("tor", True),
-    )
-    hub = Hub(cfg, store)
-    loop = asyncio.get_running_loop()
+    A typed shell command first passes the gate (core.ShellGate). One over its limits was answered like
+    any other, but is counted (Store.collapse) rather than stored, and goes no further. Whatever the
+    decoys left in the ledger (drops, session rows) is written on the way. An error is raised to the
+    caller, which counts the event as a drop and logs it (Listener._deliver, SshPot._emitted)."""
+    ledger = LEDGER if ledger is None else ledger
+
+    def write(knock: Knock):
+        if ledger.pending:
+            store.flush(ledger)
+        return store.record(knock)
+
+    def leave_out(knock: Knock, why: str) -> None:
+        if ledger.pending:
+            store.flush(ledger)
+        store.collapse(knock, why)
 
     async def emit(knock: Knock) -> None:
         """Enrich, classify, persist, broadcast. One funnel for every listener."""
+        running = loop or asyncio.get_running_loop()
+        strip_artifact_bytes(knock)       # file bytes belong in knock.artifacts; the detail is written as JSON
+        if gate is not None and is_shell_event(knock):
+            honeytrap.mark(knock)         # a line that reuses planted bait is always kept; mark it before the gate looks
+            keep, why = gate.decide(knock)
+            if not keep:
+                await running.run_in_executor(None, leave_out, knock, why)
+                return
         for key, value in (geo.nowhere() if knock.ip in hidden else geo.lookup(knock.ip)).items():
             setattr(knock, key, value)
         verdict = await classifier.classify(knock.ip)
@@ -66,13 +77,43 @@ async def run(config_path: str) -> None:
         knock.label = verdict["label"]
         knock.rdns = verdict["rdns"]
         knock.mirai = is_mirai_pair(knock.username, knock.password)
-        stats = await loop.run_in_executor(None, store.record, knock)
+        stats = await running.run_in_executor(None, write, knock)
         log.info(
             "%-4s %-15s %-2s %-8s %s",
             knock.proto, knock.ip, knock.iso, knock.kind,
             knock.label or (knock.username or "")[:24],
         )
         await hub.publish(knock, stats)
+
+    return emit
+
+
+async def run(config_path: str) -> None:
+    cfg = load_config(config_path)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-7s %(name)-14s %(message)s",
+    )
+
+    store = Store(cfg["database"])
+    # Planted values are made per visitor from this install's own secret (kept in the store, never logged).
+    honeytrap.arm(store.install_secret(), store)
+    geo = Geo(cfg["geoip"].get("city_db", ""), cfg["geoip"].get("asn_db", ""))
+    # The operator's own connection is shown as "this server" and never gets a place.
+    hidden = frozenset(str(a).strip() for a in ((cfg["dashboard"] or {}).get("hide") or []))
+    if store.forget_places(hidden):
+        log.info("cleared the stored place of the hidden addresses")
+    cls_cfg = cfg.get("classify") or {}
+    classifier = Classifier(
+        enable_rdns=cls_cfg.get("rdns", True),
+        enable_tor=cls_cfg.get("tor", True),
+    )
+    hub = Hub(cfg, store)
+    loop = asyncio.get_running_loop()
+
+    apply_runtime(cfg)
+    store.configure(cfg)
+    emit = make_emit(store, geo, classifier, hub, hidden, loop, ShellGate.from_cfg(cfg))
 
     limiter = asyncio.Semaphore(cfg["max_connections"])
     listeners = []
@@ -85,13 +126,14 @@ async def run(config_path: str) -> None:
             pot = SshPot(
                 cfg["listen_ip"], port, cfg["ssh_host_key"],
                 svc.get("banner", "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.10"),
-                emit, loop, cfg["max_connections"],
+                emit, loop, cfg["max_connections"], bool(svc.get("shell", True)),
             )
             pot.start()
             ssh_pots.append(pot)
             continue
 
-        cls = LISTENERS[proto]
+        # `rich: true` on an SMB or SIP entry switches to the fuller decoy (smbpot.py, sippot.py); the plain one stays the default.
+        cls = RICH_LISTENERS[proto] if svc.get("rich") and proto in RICH_LISTENERS else LISTENERS[proto]
         listener = cls(svc, emit, limiter)
         try:
             await listener.start(cfg["listen_ip"])
@@ -106,7 +148,7 @@ async def run(config_path: str) -> None:
         if proto == "SIP" and svc.get("udp", True):
             try:
                 transport, _ = await loop.create_datagram_endpoint(
-                    lambda port=port: SipUdpProtocol(emit, port),
+                    lambda port=port, svc=svc: (SipPotUdpProtocol if svc.get("rich") else SipUdpProtocol)(emit, port),
                     local_addr=(cfg["listen_ip"], port),
                 )
             except OSError as exc:
@@ -117,13 +159,27 @@ async def run(config_path: str) -> None:
             log.info("SIP  listening on %s:%d/udp", cfg["listen_ip"], port)
 
     async def pruner() -> None:
+        await asyncio.sleep(PRUNE_FIRST_DELAY)   # first pass soon after start, then every 6 hours
         while True:
+            try:
+                removed = await loop.run_in_executor(
+                    None, store.prune, cfg["retention_days"]
+                )
+                if removed:
+                    log.info("pruned %d knocks past the retention window", removed)
+            except Exception:
+                log.exception("prune failed")
             await asyncio.sleep(6 * 3600)
-            removed = await loop.run_in_executor(
-                None, store.prune, cfg["retention_days"]
-            )
-            if removed:
-                log.info("pruned %d knocks past the retention window", removed)
+
+    async def ledger_writer() -> None:
+        # Drops and session rows are written with the next knock; this covers a quiet spell.
+        while True:
+            await asyncio.sleep(LEDGER_SECONDS)
+            if LEDGER.pending:
+                try:
+                    await loop.run_in_executor(None, store.flush)
+                except Exception:
+                    log.exception("could not write the ledger")
 
     async def tor_refresher() -> None:
         await classifier.refresh_tor()
@@ -150,6 +206,7 @@ async def run(config_path: str) -> None:
     tor_task = asyncio.create_task(tor_refresher())
     feed_task = asyncio.create_task(feed_refresher())
     warm_task = asyncio.create_task(hub.keep_warm())
+    ledger_task = asyncio.create_task(ledger_writer())
 
     app = build_app(cfg, store, hub, feeds)
     server = uvicorn.Server(
@@ -185,7 +242,8 @@ async def run(config_path: str) -> None:
     tor_task.cancel()
     feed_task.cancel()
     warm_task.cancel()
-    for task in (prune_task, tor_task, feed_task, warm_task):
+    ledger_task.cancel()
+    for task in (prune_task, tor_task, feed_task, warm_task, ledger_task):
         with contextlib.suppress(asyncio.CancelledError):
             await task
     with contextlib.suppress(asyncio.TimeoutError):
@@ -196,6 +254,10 @@ async def run(config_path: str) -> None:
     for pot in ssh_pots:
         pot.stop()
     geo.close()
+    try:
+        store.flush()            # sessions that ended and drops counted during the shutdown
+    except Exception:
+        log.exception("could not write the ledger at shutdown")
     store.close()
 
 

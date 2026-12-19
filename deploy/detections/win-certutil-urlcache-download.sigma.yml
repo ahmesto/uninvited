@@ -1,0 +1,35 @@
+title: certutil used to download a file from a URL
+id: 2bd6817f-36b8-4ec7-af3b-b48dfb76717d
+status: experimental
+description: >
+  Basis: the Windows decoy shell (uninvited/winshell.py) recognises certutil with -urlcache and records the
+  address, defanged and never fetched; the feed labels such a command as a second-stage download
+  (uninvited/nemesiis.py, intent "download"). certutil is a certificate tool, so a URL on its command line
+  together with urlcache or verifyctl is a download in practice. This is a rule written from what the decoy
+  models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  image:
+    Image|endswith: '\certutil.exe'
+  verb:
+    CommandLine|contains:
+      - 'urlcache'
+      - 'verifyctl'
+  url:
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - 'ftp://'
+  condition: image and verb and url
+falsepositives:
+  - Certificate or CRL tooling that fetches from an internal URL; allow-list those hosts.
+level: high

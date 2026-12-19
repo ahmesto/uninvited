@@ -94,6 +94,23 @@ class SettingTests(unittest.TestCase):
         errs = self.errors(GOOD.replace("csp:", "cps:"))
         self.assertTrue(any("site.cps" in e for e in errs), errs)
 
+    def test_the_settings_only_one_decoy_reads_are_accepted(self):
+        # shell (SSH, Telnet, FTP), nla (RDP) and all_sysadmin (SQL Server) are read by the decoys,
+        # so a file that sets them must pass the check.
+        text = GOOD.replace("  - proto: SSH\n    port: 2222\n", "  - proto: SSH\n    port: 2222\n    shell: false\n")
+        text += ("  - proto: TNET\n    port: 2323\n    shell: false\n"
+                 "  - proto: FTP\n    port: 2121\n    shell: false\n"
+                 "  - proto: RDP\n    port: 33890\n    nla: false\n"
+                 "  - proto: MSSQL\n    port: 1433\n    all_sysadmin: true\n")
+        self.assertIn("shell: false", text)
+        self.assertEqual(self.errors(text), [])
+
+    def test_a_misspelt_service_setting_is_still_refused(self):
+        errs = self.errors(GOOD + "  - proto: TNET\n    port: 2323\n    shel: false\n")
+        self.assertTrue(any("unknown setting 'shel'" in e and "did you mean 'shell'" in e for e in errs), errs)
+        errs = self.errors(GOOD + "  - proto: RDP\n    port: 33890\n    nlaa: false\n")
+        self.assertTrue(any("unknown setting 'nlaa'" in e for e in errs), errs)
+
     def test_a_misspelt_protocol_is_named_with_a_suggestion(self):
         errs = self.errors(GOOD.replace("proto: SSH", "proto: SHH"))
         self.assertTrue(any("unknown proto 'SHH'" in e for e in errs), errs)
@@ -131,6 +148,40 @@ class SettingTests(unittest.TestCase):
     def test_a_camera_or_router_needs_a_service_it_has(self):
         errs = self.errors(GOOD.replace("service: web", "service: ftp"))
         self.assertTrue(any("service must be one of" in e for e in errs), errs)
+
+    def test_the_map_origin_is_optional_and_checked(self):
+        def with_origin(block):
+            return self.errors(GOOD.replace("csp: enforce", "csp: enforce\n  origin: " + block))
+        self.assertEqual(with_origin("{lat: 45.5, lng: -73.6}"), [])
+        self.assertEqual(with_origin("false"), [])
+        self.assertTrue(any("site.origin.lat" in e for e in with_origin("{lat: 95, lng: 0}")))
+        self.assertTrue(any("site.origin.lng" in e for e in with_origin("{lat: 45.5}")))
+        self.assertTrue(any("site.origin.lon" in e for e in with_origin("{lat: 45.5, lng: 1, lon: 2}")))
+        self.assertTrue(any("site.origin must be" in e for e in with_origin("here")))
+
+    def test_the_sensor_place_is_optional_and_checked(self):
+        sensor = "csp: enforce\n  sensor:\n    label: {label}\n    lat: {lat}\n    lon: {lon}"
+
+        def with_sensor(label="Amsterdam", lat="52.4", lon="4.9"):
+            return self.errors(GOOD.replace("csp: enforce", sensor.format(label=label, lat=lat, lon=lon)))
+
+        self.assertEqual(self.errors(GOOD), [])                  # no sensor: legal, the globe draws none
+        self.assertEqual(with_sensor(), [])
+        self.assertEqual(with_sensor(label="'Frankfurt am Main, DE'"), [])
+        self.assertTrue(any("site.sensor.lat" in e for e in with_sensor(lat="91")))
+        self.assertTrue(any("site.sensor.lon" in e for e in with_sensor(lon="-180.5")))
+        self.assertTrue(any("site.sensor.lat" in e for e in with_sensor(lat="north")))
+        self.assertTrue(any("site.sensor.label" in e for e in with_sensor(label="'<b>x</b>'")))
+        self.assertTrue(any("site.sensor.label" in e for e in with_sensor(label="'" + "x" * 41 + "'")))
+        self.assertTrue(any("site.sensor.label" in e for e in with_sensor(label="'Paris \u2014 FR'")))
+        errs = self.errors(GOOD.replace("csp: enforce", "csp: enforce\n  sensor:\n    label: Oslo\n    lat: 59.9\n    lng: 10.7"))
+        self.assertTrue(any("site.sensor.lng" in e and "did you mean 'lon'" in e for e in errs), errs)
+        self.assertTrue(any("needs lon" in e for e in errs), errs)
+        errs = self.errors(GOOD.replace("csp: enforce", "csp: enforce\n  sensor: Oslo"))
+        self.assertTrue(any("site.sensor must be a block" in e for e in errs), errs)
+        # the shipped example documents the key, commented out
+        example = (ROOT / "config.example.yaml").read_text(encoding="utf-8")
+        self.assertIn("  # sensor:\n  #   label: ", example)
 
     def test_the_security_contact_must_be_a_link_or_a_mail_address(self):
         errs = self.errors(GOOD + "")

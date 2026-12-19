@@ -12,6 +12,8 @@ ignore = [
     "RUF001",  # typographic characters in strings are on purpose
     "B905",    # zip(strict=) adds noise where the lengths are known
     "PLW2901", # reusing a loop name is clear in the short loops here
+    "PLW0603", # a module keeps one cache or one setting, written in one place
+    "PLW0108", # a lambda in a table names a function defined further down the file
 ]
 
 [lint.per-file-ignores]

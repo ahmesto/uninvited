@@ -1,0 +1,42 @@
+title: Jenkins script console or command-line endpoint called
+id: e85944bc-6440-47aa-9b7a-b1f098152375
+status: experimental
+description: >
+  Basis: the container API decoy (uninvited/cloudpot.py) includes a Jenkins surface with the script console
+  left open, and records "Jenkins Script Console" when someone submits a script. On a real Jenkins the script
+  console runs Groovy as the Jenkins user, which is code execution on the controller and on the stored
+  credentials. The CLI endpoint is the path of CVE-2024-23897 (an argument that starts with an at-sign makes the
+  server read a file). Both are ordinary admin features on a protected server, so this rule is for servers
+  that should not be reachable from outside. Written from what the decoy models, emulated and not run in a
+  real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059
+  - attack.initial-access
+  - attack.t1190
+  - cve.2024-23897
+logsource:
+  category: webserver
+detection:
+  script_console:
+    cs-uri-stem|endswith:
+      - '/script'
+      - '/scriptText'
+  cli:
+    cs-uri-stem|endswith: '/cli'
+  post:
+    cs-method: 'POST'
+  condition: (script_console or cli) and post
+falsepositives:
+  - Jenkins administrators who use the script console, and automation that calls the command-line interface over HTTP. Scope the rule to clients outside your own ranges.
+  - Any other application that serves a page called /script or /cli.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - sc-status

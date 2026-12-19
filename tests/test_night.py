@@ -29,7 +29,8 @@ class HeatmapTests(unittest.TestCase):
         # 2026-10-01 is a Thursday (weekday 3 with Monday first); 14:30 UTC
         ts = int(time.mktime(time.strptime("2026-10-01 14:30:00", "%Y-%m-%d %H:%M:%S"))) - time.timezone
         now = int(time.time())
-        ts = ts if now - ts < 7 * DAY else now - 3600  # keep the test honest when it runs much later
+        # keep the test honest when it runs much later; the top of an hour, so ts + 60 stays in that hour
+        ts = ts if now - ts < 7 * DAY else (now - 3600) // 3600 * 3600
         store.record(knock(ts))
         store.record(knock(ts + 60, ip="203.0.113.8", kind="research"))
         h = store.heatmap(7)
@@ -116,8 +117,8 @@ class AtomTests(unittest.TestCase):
         entries = root.findall("a:entry", ns)
         self.assertEqual(len(entries), 2)
         self.assertIn("PLC Stop sent to the S7 decoy <x>", entries[0].find("a:title", ns).text)
-        self.assertEqual(entries[0].find("a:link", ns).get("href"), "https://example.org/#ip=203.0.113.9")
-        self.assertEqual(entries[1].find("a:link", ns).get("href"), "https://example.org/#intel-urls")
+        self.assertEqual(entries[0].find("a:link", ns).get("href"), "https://example.org/ip/203.0.113.9")
+        self.assertEqual(entries[1].find("a:link", ns).get("href"), "https://example.org/intel/malware")
         self.assertIn("(3 times)", entries[0].find("a:summary", ns).text)
 
 

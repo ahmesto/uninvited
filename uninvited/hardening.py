@@ -8,15 +8,20 @@
 Both are plain ASGI middleware. Nothing here reads or changes a response body,
 so they cost almost nothing and cannot disturb the streaming file responses.
 
-The full CSP is sent as Report-Only unless the config says enforce. The page
-needs inline script and style; fonts, map data, flags and the topojson client are
-served from static/vendor, so no third party is listed but Cloudflare's own
+The full CSP is sent as Report-Only unless the config says enforce. The pages
+that get it need inline script and style. Scripts, styles and data are served
+from static/ds and static/vendor, so no third party is listed but Cloudflare's own
 analytics beacon. Watch the browser console for violations before enforcing.
 Clickjacking protection is not report-only: frame-ancestors is enforced.
+
+Pages rendered by the new shell (layout.py; the routes marked built in routes.py) have no
+inline script or style at all, so they get CSP_SHELL, always enforced, whatever site.csp says.
 """
 from __future__ import annotations
 
 from starlette.datastructures import MutableHeaders
+
+from . import routes
 
 # "report" while the policy is being proven against the real page, "enforce" after.
 CSP_MODE = "report"
@@ -32,6 +37,21 @@ CSP_FULL = "; ".join([
     "base-uri 'none'",
     "form-action 'self'",
 ])
+# Enforced on the shell pages: no 'unsafe-inline' anywhere. chrome.js positions tooltips through
+# the CSSOM (element.style.setProperty), which style-src 'self' allows. connect-src 'self' covers
+# the same-origin polls (/api/home/feed, /api/receipts) and, under CSP Level 3, the same-origin
+# /ws socket (ws: and wss: on this host).
+CSP_SHELL = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' https://static.cloudflareinsights.com",
+    "style-src 'self'",
+    "font-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self' https://cloudflareinsights.com",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+])
 # Enforced. Who may put this site in a frame: itself, plus the owner's own site (Identity).
 CSP_FRAMES = "frame-ancestors 'self'"
 
@@ -39,9 +59,20 @@ BASE_HEADERS = {
     "strict-transport-security": "max-age=31536000",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "cross-origin-opener-policy": "same-origin",
 }
+
+
+def shell_path(path: str) -> bool:
+    """A page the new shell draws: a built route whose page comes from layout.page. The dashboard
+    on /live, the address pages and the weekly report are built routes on older templates that
+    still need inline script and style, so they keep CSP_FULL."""
+    m = routes.match(path)
+    if not m:
+        return False
+    route = routes.BY_NAME[m[0]]
+    return route.built and route.shell
 
 
 def cors_path(path: str) -> bool:
@@ -85,12 +116,15 @@ class SecurityHeaders:
                         headers[key] = value
                 if headers.get("content-type", "").startswith("text/html"):
                     headers.append("content-security-policy", self.frames)
-                    name = ("content-security-policy" if self.csp_mode == "enforce"
-                            else "content-security-policy-report-only")
-                    headers.append(name, CSP_FULL)
-                # The self-hosted assets never change without a new file name in the page,
-                # so browsers and the CDN may keep them for a week.
-                if path.startswith("/static/vendor/") and message.get("status") == 200:
+                    if shell_path(path):
+                        headers.append("content-security-policy", CSP_SHELL)
+                    else:
+                        name = ("content-security-policy" if self.csp_mode == "enforce"
+                                else "content-security-policy-report-only")
+                        headers.append(name, CSP_FULL)
+                # The self-hosted assets never change without a new file name in the page (the
+                # shell's ds files carry ?v=<content hash>), so browsers and the CDN may keep them for a week.
+                if path.startswith(("/static/vendor/", "/static/ds/")) and message.get("status") == 200:
                     headers["cache-control"] = "public, max-age=604800"
                 if cors_path(path):
                     headers["access-control-allow-origin"] = "*"

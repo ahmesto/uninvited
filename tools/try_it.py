@@ -24,7 +24,9 @@ import time
 # The ports in config.quickstart.yaml.
 PORTS = {"sip": 5060, "ssh": 2222, "telnet": 2323, "ftp": 2121, "http": 8081, "smtp": 2525, "rdp": 33890, "smb": 4445,
          "modbus": 5020, "s7": 5102, "enip": 44818, "dnp3": 20001, "cam": 8083, "rtsp": 8554,
-         "router": 8084, "tr069": 7547, "mcp": 8085}
+         "router": 8084, "tr069": 7547, "mcp": 8085, "iis": 8086, "llm": 8087, "docker": 2375, "redis": 6379,
+         "mongo": 27017, "es": 9200, "vnc": 5900, "mqtt": 1883,
+         "mysql": 3306, "pgsql": 5432, "mssql": 1433, "portal": 8095}
 
 
 def talk(host: str, port: int, steps: list[bytes], wait: float = 0.4, drain: bool = False) -> list[bytes]:
@@ -171,10 +173,79 @@ def probe_mcp(host):
     return "tool list read, run_command refused" if b"run_command" in a and b"denied" in b.lower() else "answered"
 
 
+def probe_iis(host):
+    got = http(host, PORTS["iis"], "GET", "/aspnet_client/")
+    return got.split(b"\r\n", 1)[0].decode("latin-1")
+
+
+def probe_llm(host):
+    got = http(host, PORTS["llm"], "GET", "/api/tags")
+    return "model list read" if b"models" in got else got.split(b"\r\n", 1)[0].decode("latin-1")
+
+
+def probe_docker(host):
+    got = http(host, PORTS["docker"], "GET", "/version")
+    return "engine version read" if b"ApiVersion" in got else got.split(b"\r\n", 1)[0].decode("latin-1")
+
+
+def probe_redis(host):
+    got = talk(host, PORTS["redis"], [b"PING\r\n"], 1.0)
+    return "PING answered" if any(b"PONG" in g for g in got) else "answered"
+
+
+def probe_mongo(host):
+    doc = b"\x10hello\x00\x01\x00\x00\x00\x02$db\x00\x06\x00\x00\x00admin\x00\x00"
+    doc = (len(doc) + 4).to_bytes(4, "little") + doc
+    body = b"\x00\x00\x00\x00\x00" + doc
+    msg = (16 + len(body)).to_bytes(4, "little") + b"\x01\x00\x00\x00\x00\x00\x00\x00\xdd\x07\x00\x00" + body
+    got = talk(host, PORTS["mongo"], [msg], 1.0)
+    return "hello answered" if any(g for g in got) else "connected"
+
+
+def probe_es(host):
+    got = http(host, PORTS["es"], "GET", "/")
+    return "node banner read" if b"cluster_name" in got else got.split(b"\r\n", 1)[0].decode("latin-1")
+
+
+def probe_vnc(host):
+    got = talk(host, PORTS["vnc"], [], 0.8)
+    return got[0].decode("latin-1").strip() if got and got[0] else "connected"
+
+
+def probe_mqtt(host):
+    connect = b"\x10\x10\x00\x04MQTT\x04\x02\x00\x3c\x00\x04test"
+    got = talk(host, PORTS["mqtt"], [connect], 0.8)
+    return "CONNACK received" if any(g[:1] == b"\x20" for g in got) else "answered"
+
+
+def probe_mysql(host):
+    got = talk(host, PORTS["mysql"], [], 1.0)
+    return "greeting received" if got and got[0][4:5] == b"\x0a" else "answered"
+
+
+def probe_pgsql(host):
+    got = talk(host, PORTS["pgsql"], [b"\x00\x00\x00\x08\x04\xd2\x16\x2f"], 1.0)
+    return "SSL request answered" if any(g[:1] in (b"N", b"S") for g in got) else "answered"
+
+
+def probe_mssql(host):
+    got = talk(host, PORTS["mssql"], [b"\x12\x01\x00\x0b\x00\x00\x01\x00\x00\x00\x00"], 1.0)
+    return "answered" if any(got) else "connected"
+
+
+def probe_portal(host):
+    got = http(host, PORTS["portal"], "GET", "/wp-login.php")
+    return got.split(b"\r\n", 1)[0].decode("latin-1")
+
+
 PROBES = [("SSH", probe_ssh), ("Telnet", probe_telnet), ("FTP", probe_ftp), ("SMTP", probe_smtp),
           ("HTTP", probe_http), ("RDP", probe_rdp), ("SMB", probe_smb), ("SIP", probe_sip), ("Modbus", probe_modbus),
           ("S7", probe_s7), ("EtherNet/IP", probe_enip), ("DNP3", probe_dnp3), ("Camera", probe_cam),
-          ("RTSP", probe_rtsp), ("Router", probe_router), ("TR-069", probe_tr069), ("AI tool server", probe_mcp)]
+          ("RTSP", probe_rtsp), ("Router", probe_router), ("TR-069", probe_tr069), ("AI tool server", probe_mcp),
+          ("Windows web", probe_iis), ("AI model server", probe_llm), ("Docker API", probe_docker),
+          ("Redis", probe_redis), ("MongoDB", probe_mongo), ("Elasticsearch", probe_es),
+          ("VNC", probe_vnc), ("MQTT", probe_mqtt),
+          ("MySQL", probe_mysql), ("PostgreSQL", probe_pgsql), ("SQL Server", probe_mssql), ("Admin portal", probe_portal)]
 
 
 def knock(host: str, say=print) -> int:

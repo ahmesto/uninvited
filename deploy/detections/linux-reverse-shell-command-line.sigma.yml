@@ -1,0 +1,39 @@
+title: Reverse shell written on a command line
+id: b6ccc89a-9f02-4ad8-a2ee-edf5446568b9
+status: experimental
+description: >
+  Basis: the database and container decoys (uninvited/redispot.py, mysqlpot.py, cloudpot.py) record
+  reverse-shell requests that come through a service bug, such as a Redis module command, a stored cron line, a
+  container command or a SQL function, and the pretend Linux shell answers them without running anything. The
+  shapes are few: bash writing to a /dev/tcp path, netcat with an execute flag, a named pipe feeding a shell,
+  and a one-line script that opens a socket and starts a shell. Written from what the decoys model, emulated
+  and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - attack.command-and-control
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  dev_tcp:
+    CommandLine|re: '(bash|sh|zsh)\s+-i\b.{0,40}/dev/(tcp|udp)/|/dev/(tcp|udp)/[^ ]+\s+0>&1|exec\s+[0-9]+<>/dev/(tcp|udp)/'
+  netcat:
+    CommandLine|re: '\b(nc|ncat|netcat)\b.{0,40}\s-[a-z]*e\s+/bin/(ba|da|z)?sh'
+  fifo:
+    CommandLine|re: 'mkfifo\s+\S+.{0,80}\b(nc|ncat|netcat)\b.{0,60}\S+\s+[0-9]{2,5}'
+  script:
+    CommandLine|re: '(python[0-9.]*|perl|ruby|php)\s+-[a-z]*[ecr]\s.{0,200}(socket|fsockopen).{0,200}(/bin/(ba)?sh|dup2|pty\.spawn)'
+  condition: dev_tcp or netcat or fifo or script
+falsepositives:
+  - Penetration tests and red-team exercises. Training material and security tools that print these strings in documentation do not match unless they run them.
+  - A process manager that logs a shell command it was only asked to display.
+level: high
+fields:
+  - User
+  - ParentImage
+  - CommandLine

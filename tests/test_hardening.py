@@ -55,6 +55,21 @@ class ReadCacheTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.3)
         self.assertEqual(await cache.get(("k",), fn), 2)
 
+    async def test_stale_copy_served_while_rebuilding_but_never_past_max_age(self):
+        cache, calls = ReadCache(ttl=0.1), []
+        def fn():
+            calls.append(1)
+            return len(calls)
+        self.assertEqual(await cache.get_stale(("k",), fn, 0.5), 1)
+        await asyncio.sleep(0.2)                                   # past the ttl, inside max_age
+        self.assertEqual(await cache.get_stale(("k",), fn, 0.5), 1)   # the old copy, at once
+        await asyncio.sleep(0.1)                                   # the background rebuild lands
+        self.assertEqual(await cache.get_stale(("k",), fn, 0.5), 2)
+        await asyncio.sleep(0.6)                                   # past max_age: wait for a fresh build
+        got = await cache.get_stale(("k",), fn, 0.5)              # a fresh build, never the old copy
+        self.assertEqual(got, len(calls))
+        self.assertGreaterEqual(got, 3)
+
     async def test_a_failure_is_not_remembered(self):
         cache, calls = ReadCache(ttl=30), []
 
@@ -173,13 +188,35 @@ class PublicSnapshotTests(unittest.TestCase):
         store = Store(db)
         try:
             snap = Hub(cfg, store).snapshot()
-            self.assertEqual(snap["site"], {"title": "T", "tagline": "t", "about": "", "url": "example.org"})
+            self.assertEqual({k: v for k, v in snap["site"].items() if k != "origin"},
+                             {"title": "T", "tagline": "t", "about": "", "url": "example.org"})
             client = TestClient(build_app(cfg, store, Hub(cfg, store), FeedCache(db)))
             self.assertNotIn("owner@example.org", client.get("/api/stats").text)
             # it is still served where the owner means it to be
             self.assertIn("owner@example.org", client.get("/.well-known/security.txt").text)
         finally:
             store.close()
+
+
+class MapOriginTests(unittest.TestCase):
+    """The point the map draws its arcs to: only from the config, coarse, never a built-in default."""
+
+    def test_there_is_no_default_and_a_config_value_is_rounded(self):
+        from uninvited.app import site_origin
+        self.assertEqual(site_origin({}), {})
+        self.assertEqual(site_origin(None), {})
+        self.assertEqual(site_origin({"origin": {"lat": 51.50735, "lng": -0.12776}}), {"origin": {"lat": 51.5, "lng": -0.1}})
+
+    def test_no_coordinates_are_written_into_the_code(self):
+        from pathlib import Path
+        src = (Path(__file__).resolve().parent.parent / "uninvited" / "app.py").read_text(encoding="utf-8")
+        self.assertNotIn("DEFAULT_ORIGIN", src)
+        self.assertNotIn("42.32", src)
+
+    def test_it_can_be_switched_off_and_bad_values_are_dropped(self):
+        from uninvited.app import site_origin
+        for bad in (False, None, {"lat": 91, "lng": 0}, {"lat": "x", "lng": 1}, {"lat": 1}, "here"):
+            self.assertEqual(site_origin({"origin": bad}), {}, bad)
 
 
 class SeatTests(unittest.IsolatedAsyncioTestCase):
@@ -391,6 +428,15 @@ class CsvCellTests(unittest.TestCase):
         body = cache._csv([row]).body.decode()
         self.assertIn("'=HYPERLINK", body)
         self.assertNotIn(",=HYPERLINK", body)
+
+
+class Stage80PermissionsPolicy(unittest.TestCase):
+    def test_no_retired_feature_is_named(self):
+        from uninvited import hardening
+        text = repr(vars(hardening))
+        self.assertNotIn("interest-cohort", text)      # Edge warns about a feature it does not know
+        self.assertNotIn("browsing-topics", text)
+        self.assertIn("usb=()", text)
 
 
 if __name__ == "__main__":

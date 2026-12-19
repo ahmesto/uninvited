@@ -1,0 +1,35 @@
+title: Account added to the local Administrators group from the command line
+id: a98414ac-bf60-47e2-9c0d-de90faa80d9f
+status: experimental
+description: >
+  Basis: the Windows decoy shell (uninvited/winshell.py) answers net localgroup administrators /add, keeps
+  the membership for the rest of that visit and writes it down; the feed labels it as persistence
+  (uninvited/nemesiis.py, intent "persist"). Use it with the net user /add rule in this folder: create the
+  account, then add it to the group. The group name is localised on non-English Windows (for example
+  Administratoren), so add your language's name to the list. Written from what the decoy models, emulated
+  and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1098
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  image:
+    Image|endswith:
+      - '\net.exe'
+      - '\net1.exe'
+  group:
+    CommandLine|contains|all:
+      - 'localgroup'
+      - 'administrators'
+      - '/add'
+  condition: image and group
+falsepositives:
+  - Help desk and provisioning scripts that grant local admin; allow-list the parent process.
+level: high

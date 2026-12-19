@@ -1,0 +1,50 @@
+title: SQL Server service starts a shell or a download tool
+id: 611dfbf7-5bb2-413c-9c30-48b02240d282
+status: experimental
+description: >
+  Basis: the SQL Server decoy (uninvited/sqlcommon.py, dialect mssql, behind mssqlpot.py) tags xp_cmdshell, OLE
+  automation calls, external-script calls and assembly loads, and records "SQL Server Command Execution" with
+  the statement cut to 600 characters and never run. On a real server those features run a command as the
+  service account, and the process that starts it is sqlservr.exe. Written from what the decoy models,
+  emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.003
+  - attack.t1505.001
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  sql_server:
+    ParentImage|endswith: '\sqlservr.exe'
+  child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+      - '\whoami.exe'
+      - '\net.exe'
+      - '\net1.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+      - '\curl.exe'
+  condition: sql_server and child
+falsepositives:
+  - Jobs and applications that use xp_cmdshell on purpose (file moves, ETL, legacy backup scripts). The feature is off by default; if you have turned it on, allow-list the exact command lines.
+level: high
+fields:
+  - User
+  - ParentImage
+  - Image
+  - CommandLine

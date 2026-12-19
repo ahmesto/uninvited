@@ -1,0 +1,27 @@
+title: Script written with a here-document into a writable folder, then run
+id: 29f87e58-022f-492b-b60d-5fd9635ae697
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py, uninvited/shlang.py) reads here-documents, so a
+  pasted block that writes a script to a file and then runs it works the same way it would on a real box,
+  and the file stays for the rest of that visit. Dropping a script this way avoids a download. Written from
+  what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  drop:
+    CommandLine|re: '\b(cat|tee)\b\s*(-a\s*)?>{0,2}\s*/(tmp|var/tmp|dev/shm|root|home)/\S+\s*<<'
+  run:
+    CommandLine|re: '(chmod\s+\+?[0-7x]+\s+\S+|\b(ba)?sh\s+/(tmp|var/tmp|dev/shm|root|home)/\S+)'
+  condition: drop and run
+falsepositives:
+  - Configuration management and setup scripts that write a helper script and run it.
+level: medium

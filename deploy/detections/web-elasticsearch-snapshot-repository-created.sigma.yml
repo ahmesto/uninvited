@@ -1,0 +1,39 @@
+title: Elasticsearch snapshot repository created or a plugin path walked
+id: f5ddb155-e155-4405-a262-937315f264c0
+status: experimental
+description: >
+  Basis: the Elasticsearch decoy (uninvited/elasticpot.py) answers the snapshot API and old plugin paths and
+  records "Elasticsearch Snapshot Repository", "Elasticsearch Path Traversal" and "Elasticsearch Plugin
+  Probe". A file-system snapshot repository can be pointed at an arbitrary directory (the route of
+  CVE-2015-5531, a read of files outside the repository path), and the legacy /_plugin/ and /_river/ paths
+  were once used to walk to files. Creating a repository is a normal operation for an administrator, so this
+  is a lead. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.collection
+  - attack.t1005
+  - attack.initial-access
+  - attack.t1190
+  - cve.2015-5531
+logsource:
+  category: webserver
+detection:
+  repository:
+    cs-uri-stem|re: '^/_snapshot/[^/]+/?$'
+    cs-method:
+      - 'PUT'
+      - 'POST'
+  traversal:
+    cs-uri-stem|re: '^/_(plugin|river)/.*(\.\./|%2e%2e)'
+  condition: repository or traversal
+falsepositives:
+  - Administrators and backup tools that register snapshot repositories. Look at who created it and where it points; a repository on a local directory from an unknown address is the signal.
+level: medium
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - sc-status

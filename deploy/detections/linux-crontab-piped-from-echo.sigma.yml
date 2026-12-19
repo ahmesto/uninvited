@@ -1,0 +1,26 @@
+title: Crontab replaced by piping text into crontab
+id: ae3716aa-b55e-4393-a46f-5b47468ff1c9
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py) keeps a crontab for the rest of a visit, including
+  one written by piping echo or printf into crontab -, and writes the entry down as a persistence record
+  (it is never run). Adding a job this way needs no editor and is how a one-line command installs itself.
+  Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.t1053.003
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  piped:
+    CommandLine|re: '\b(echo|printf|cat)\b.*\|\s*crontab\s+-(\s|$)'
+  condition: piped
+falsepositives:
+  - Provisioning scripts that install a cron job this way; allow-list the parent process.
+level: medium

@@ -1,0 +1,61 @@
+# Exposed database attacks for Suricata, from what the Uninvited database decoys (redispot, mongopot, mysqlpot, pgpot,
+# mssql in sqlcommon, elasticpot) are built to answer and record. Local sids 9000231 to 9000253.
+# Emulated and untested in Suricata: the tests only check the option syntax and run the content and pcre parts
+# (with the offset, depth, distance and within options) against payloads that the decoys themselves parse.
+# Ports are the standard ones. Add the ports you really use. Thresholds are starting points, tune them.
+# These see the first plain-text bytes of a connection. A database behind TLS (MySQL, PostgreSQL and MongoDB with
+# TLS required, SQL Server with forced encryption) cannot be read here; use the host and audit-log rules instead.
+# A double quote inside a pattern is written \x22 and a semicolon \x3b so the rule line stays well formed.
+
+# --- Redis (RESP arrays or the inline form). Each pcre accepts both, any letter case.
+alert tcp any any -> $HOME_NET 6379 (msg:"UNINVITED Redis CONFIG SET dir or dbfilename"; flow:established,to_server; content:"config"; nocase; fast_pattern; pcre:"/(?:^|[\r\n])(?:\$\d+\r\n)?config(?:\r\n\$\d+\r\n|[ \t]+)set(?:\r\n\$\d+\r\n|[ \t]+)(?:dir|dbfilename)[\r\n \t]/i"; classtype:attempted-admin; sid:9000231; rev:1; metadata:mitre_technique_id T1190;)
+
+alert tcp any any -> $HOME_NET 6379 (msg:"UNINVITED Redis SLAVEOF or REPLICAOF to a host"; flow:established,to_server; pcre:"/(?:^|[\r\n])(?:\$\d+\r\n)?(?:slaveof|replicaof)(?:\r\n\$\d+\r\n|[ \t]+)(?!no[\r\n \t])[^\r\n \t]{3,}/i"; classtype:attempted-admin; sid:9000232; rev:1; metadata:mitre_technique_id T1190;)
+
+alert tcp any any -> $HOME_NET 6379 (msg:"UNINVITED Redis MODULE LOAD"; flow:established,to_server; content:"module"; nocase; fast_pattern; pcre:"/(?:^|[\r\n])(?:\$\d+\r\n)?module(?:\r\n\$\d+\r\n|[ \t]+)load[\r\n \t]/i"; classtype:attempted-admin; sid:9000233; rev:1; metadata:mitre_technique_id T1190;)
+
+alert tcp any any -> $HOME_NET 6379 (msg:"UNINVITED Redis EVAL with a Lua sandbox escape"; flow:established,to_server; content:"eval"; nocase; pcre:"/(?:io\.popen|os\.execute|package\.loadlib|luaopen_io)/i"; classtype:attempted-admin; sid:9000234; rev:1; metadata:mitre_technique_id T1190, cve 2022-0543;)
+
+alert tcp any any -> $HOME_NET 6379 (msg:"UNINVITED Redis command carries a reverse shell or downloader line"; flow:established,to_server; pcre:"/(?:\/dev\/(?:tcp|udp)\/[0-9A-Za-z.:\-]{3,}|bash\s+-i\b|\bnc\s+-[a-z]*e\s|mkfifo\s|(?:curl|wget)\s[^\r\n]{0,200}\|\s*(?:ba|da)?sh\b)/i"; classtype:attempted-admin; sid:9000235; rev:1; metadata:mitre_technique_id T1059;)
+
+alert tcp any any -> $HOME_NET 6379 (msg:"UNINVITED Redis command carries an SSH public key"; flow:established,to_server; pcre:"/(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp[0-9]{3})[ \t]+AAAA[A-Za-z0-9+\/]{20,}/i"; classtype:attempted-admin; sid:9000236; rev:1; metadata:mitre_technique_id T1098;)
+
+# --- MongoDB (BSON commands inside OP_MSG or OP_QUERY).
+alert tcp any any -> $HOME_NET 27017 (msg:"UNINVITED MongoDB dropDatabase command"; flow:established,to_server; content:"dropDatabase|00|"; fast_pattern; classtype:attempted-admin; sid:9000237; rev:1; metadata:mitre_technique_id T1485;)
+
+alert tcp any any -> $HOME_NET 27017 (msg:"UNINVITED MongoDB ransom note collection name"; flow:established,to_server; pcre:"/(?:read_?me_?to_?recover|recover_?your_?data|your_?data_?is_?backed_?up)/i"; classtype:attempted-admin; sid:9000238; rev:1; metadata:mitre_technique_id T1485;)
+
+alert tcp any any -> $HOME_NET 27017 (msg:"UNINVITED MongoDB insert carrying a Bitcoin address"; flow:established,to_server; content:"|02|insert|00|"; pcre:"/\b(?:bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b/"; classtype:attempted-admin; sid:9000239; rev:1; metadata:mitre_technique_id T1485;)
+
+alert tcp any any -> $HOME_NET 27017 (msg:"UNINVITED MongoDB listDatabases burst from one source"; flow:established,to_server; content:"listDatabases|00|"; fast_pattern; threshold:type both, track by_src, count 5, seconds 60; classtype:attempted-recon; sid:9000240; rev:1; metadata:mitre_technique_id T1046;)
+
+# --- MySQL. A client query is a packet of three length bytes, a sequence byte and the command byte 0x03, then the text.
+alert tcp any any -> $HOME_NET 3306 (msg:"UNINVITED MySQL query writes a file (INTO OUTFILE or DUMPFILE)"; flow:established,to_server; content:"|03|"; offset:4; depth:1; pcre:"/\binto\s+(?:out|dump)file\b/i"; classtype:attempted-admin; sid:9000241; rev:1; metadata:mitre_technique_id T1505;)
+
+alert tcp any any -> $HOME_NET 3306 (msg:"UNINVITED MySQL query loads or calls a user-defined function"; flow:established,to_server; content:"|03|"; offset:4; depth:1; pcre:"/(?:create\s+(?:aggregate\s+)?function\s+[\w`]+\s+returns\s+\w+\s+soname|\bsys_(?:exec|eval)\s*\(|lib_mysqludf_sys)/i"; classtype:attempted-admin; sid:9000242; rev:1; metadata:mitre_technique_id T1059;)
+
+alert tcp any any -> $HOME_NET 3306 (msg:"UNINVITED MySQL query reads account password hashes"; flow:established,to_server; content:"|03|"; offset:4; depth:1; pcre:"/(?:\bfrom\s+mysql\.(?:user|global_priv)\b|\bauthentication_string\b)/i"; classtype:attempted-recon; sid:9000243; rev:1;)
+
+# --- PostgreSQL. A simple query is the letter Q, a four-byte length and the text; the extended protocol starts with P.
+alert tcp any any -> $HOME_NET 5432 (msg:"UNINVITED PostgreSQL COPY to or from a program"; flow:established,to_server; pcre:"/^[QP][\x00-\xff]{4}[^\x00]{0,4096}?\bcopy\b[^\x00]{0,4096}?\b(?:to|from)\s+program\b/is"; classtype:attempted-admin; sid:9000244; rev:1; metadata:mitre_technique_id T1059;)
+
+alert tcp any any -> $HOME_NET 5432 (msg:"UNINVITED PostgreSQL server file read or write function"; flow:established,to_server; pcre:"/^[QP][\x00-\xff]{4}[^\x00]{0,4096}?\b(?:pg_read_file|pg_read_binary_file|pg_ls_dir|lo_export|lo_import)\s*\(/is"; classtype:attempted-admin; sid:9000245; rev:1; metadata:mitre_technique_id T1005;)
+
+alert tcp any any -> $HOME_NET 5432 (msg:"UNINVITED PostgreSQL function in an untrusted language or new extension"; flow:established,to_server; pcre:"/^[QP][\x00-\xff]{4}[^\x00]{0,4096}?(?:create\s+(?:or\s+replace\s+)?function\b[^\x00]{0,600}?\blanguage\s+(?:c|plpython3?u|plperlu|pltclu)\b|create\s+extension\b)/is"; classtype:attempted-admin; sid:9000246; rev:1; metadata:mitre_technique_id T1059;)
+
+# --- SQL Server (TDS). Text travels as UTF-16, so every letter is followed by a zero byte. Packet type 1 is a batch, 3 an RPC.
+alert tcp any any -> $HOME_NET 1433 (msg:"UNINVITED SQL Server xp_cmdshell in a batch or call"; flow:established,to_server; pcre:"/^[\x01\x03]/"; content:"x|00|p|00|_|00|c|00|m|00|d|00|s|00|h|00|e|00|l|00|l|00|"; nocase; fast_pattern; classtype:attempted-admin; sid:9000247; rev:1; metadata:mitre_technique_id T1059;)
+
+alert tcp any any -> $HOME_NET 1433 (msg:"UNINVITED SQL Server sp_OACreate in a batch or call"; flow:established,to_server; pcre:"/^[\x01\x03]/"; content:"s|00|p|00|_|00|O|00|A|00|C|00|r|00|e|00|a|00|t|00|e|00|"; nocase; fast_pattern; classtype:attempted-admin; sid:9000248; rev:1; metadata:mitre_technique_id T1059;)
+
+# --- Elasticsearch (plain HTTP on 9200).
+alert http any any -> $HOME_NET [9200,9201] (msg:"UNINVITED Elasticsearch search body carries a script or Java runtime call"; flow:established,to_server; http.uri; content:"_search"; nocase; http.request_body; pcre:"/(?:getRuntime|java\.lang\.(?:Runtime|ProcessBuilder)|ProcessBuilder|\x22script_fields\x22)/i"; classtype:web-application-attack; sid:9000249; rev:1; metadata:mitre_technique_id T1190, cve 2015-1427;)
+
+alert http any any -> $HOME_NET [9200,9201] (msg:"UNINVITED Elasticsearch search URL carries a script or Java runtime call"; flow:established,to_server; http.uri; content:"_search"; nocase; pcre:"/(?:getRuntime|java\.lang\.(?:Runtime|ProcessBuilder|Math)|ProcessBuilder)/i"; classtype:web-application-attack; sid:9000250; rev:1; metadata:mitre_technique_id T1190, cve 2015-1427;)
+
+alert http any any -> $HOME_NET [9200,9201] (msg:"UNINVITED Elasticsearch snapshot repository created"; flow:established,to_server; http.method; content:"PUT"; http.uri; pcre:"/^\/_snapshot\/[^\/?]+\/?(?:\?|$)/i"; classtype:attempted-admin; sid:9000251; rev:1; metadata:mitre_technique_id T1005;)
+
+# --- JNDI lookups (Log4Shell) in the request line or any header, on any HTTP port.
+alert http any any -> $HOME_NET any (msg:"UNINVITED JNDI lookup in the request URI"; flow:established,to_server; http.uri; content:"${jndi|3a|"; nocase; classtype:web-application-attack; sid:9000252; rev:1; metadata:mitre_technique_id T1190, cve 2021-44228;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED JNDI lookup in a request header"; flow:established,to_server; http.header; content:"${jndi|3a|"; nocase; classtype:web-application-attack; sid:9000253; rev:1; metadata:mitre_technique_id T1190, cve 2021-44228;)

@@ -1,0 +1,43 @@
+title: SQL command-line client runs xp_cmdshell or OLE automation
+id: af25c212-f932-4eea-ab4c-c23b1b699482
+status: experimental
+description: >
+  Basis: the SQL Server decoy (uninvited/sqlcommon.py, dialect mssql) tags a statement that calls xp_cmdshell or
+  the OLE automation procedures as command execution, and a statement that turns the feature on (sp_configure
+  followed by reconfigure) as a configuration change. The usual sequence on a real server is: log in as sa, turn the
+  feature on, run a command. This rule sees the sqlcmd and osql command lines that do it from a host
+  shell, which is also how an attacker with a foothold on a database server drives it. Written from what
+  the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.003
+  - attack.t1505.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  client:
+    Image|endswith:
+      - '\sqlcmd.exe'
+      - '\osql.exe'
+  words:
+    CommandLine|contains:
+      - 'xp_cmdshell'
+      - 'sp_oacreate'
+      - 'sp_oamethod'
+  enable:
+    CommandLine|contains|all:
+      - 'sp_configure'
+      - 'show advanced options'
+  condition: client and (words or enable)
+falsepositives:
+  - Database administrators who enable or use xp_cmdshell deliberately, and deployment scripts that do. The feature is off by default, so a first-ever use on a server deserves a look.
+level: high
+fields:
+  - User
+  - ParentImage
+  - CommandLine

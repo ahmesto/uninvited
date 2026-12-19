@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the numbers for a write-up from an instance's public endpoints, with their sources.
 
-    python tools/findings.py https://dmz.ahmadmesto.com
+    python tools/findings.py https://uninvitedintel.com
 
 Every figure comes from the live instance's own public API, so anyone can run this and get the same
 answer. Nothing is stored. Use it before you publish a number: copy it from here, never from memory.

@@ -4,7 +4,7 @@ Reads four widely used free lists and compares them with the 7 day attacker list
 stored and nothing is submitted anywhere; the lists are fetched into memory and dropped. Run it
 by hand, with the owner's knowledge, because it reads third-party services:
 
-    python tools/novelty.py https://dmz.ahmadmesto.com
+    python tools/novelty.py https://uninvitedintel.com
 
 The sources and their terms, as found on 2026-10-03:
   Feodo Tracker (abuse.ch) ip blocklist: CC0.
@@ -71,4 +71,4 @@ def main(site: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "https://dmz.ahmadmesto.com")
+    main(sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "https://uninvitedintel.com")

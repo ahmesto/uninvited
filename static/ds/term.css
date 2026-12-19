@@ -1,0 +1,185 @@
+/* Uninvited Intel: the terminal pane, its replay controls and the steps beside it.
+   Markup from uninvited/term.py (render_pane, render_steps); behaviour in term.js.
+   Ink rule (audit M2): prompt in decoy blue, typed command in amber, output neutral.
+   The REPLAY label and the honesty line are sticky inside the screen, on a solid
+   ground in the pane's own colour, with the fade only on a pseudo element, so no
+   line ever shows through them (M3). Screen heights come from fixed classes, so
+   the pane has its final height before any script runs (M4). */
+@layer components {
+  .term {
+    --tg: var(--term-ground);
+    display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-2); overflow: hidden;
+    border: 1px solid var(--n-line-strong); background: var(--tg); box-shadow: var(--sh-2);
+  }
+  .term[data-os="win"] { --tg: var(--term-win); }
+  .term[data-os="nix"] { --tg: var(--term-nix); }
+
+  /* ---------- chrome ---------- */
+  .term-chrome {
+    display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; flex: none; min-width: 0;
+    border-bottom: 1px solid var(--n-line); background: rgba(255, 255, 255, .02); font-size: var(--fs-12);
+  }
+  .term-host { font: var(--fw-semi) 12.5px/1 var(--font-mono); color: var(--decoy); flex: none; }
+  .term-os { color: var(--t-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .term-state { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+  .term-chip { color: var(--decoy); border-color: var(--decoy-line); background: var(--decoy-wash); }
+  .term-chip.is-quiet { color: var(--t-3); border-color: var(--n-line-strong); background: none; font-family: var(--font-mono); text-transform: none; }
+
+  /* ---------- screen ---------- */
+  .term-screen {
+    position: relative; flex: none; min-height: 0; overflow: auto; padding: 0 16px;
+    display: flex; flex-direction: column;
+    font: 12.5px/1.65 var(--font-mono); color: var(--term-out); white-space: pre-wrap; overflow-wrap: anywhere;
+    font-variant-ligatures: none; overscroll-behavior: contain;
+  }
+  .term-screen:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .term-h-240 { height: 240px; }
+  .term-h-300 { height: 300px; }
+  .term-h-360 { height: 360px; }
+  .term-h-380 { height: 380px; }
+  .term-h-420 { height: 420px; }
+  .term-h-440 { height: 440px; }
+  .term-h-460 { height: 460px; }
+  .term-h-500 { height: 500px; }
+  .term-h-560 { height: 560px; }
+  @media (max-width: 560px) {
+    .term-h-420, .term-h-440, .term-h-460, .term-h-500, .term-h-560 { height: 380px; }
+  }
+
+  .term-label {
+    position: sticky; top: 0; z-index: 2; flex: none; align-self: stretch;
+    display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 -16px 8px; padding: 10px 16px 8px;
+    background: var(--tg); border-bottom: 1px solid var(--n-line);
+    font: var(--fw-medium) 10.5px/1.3 var(--font-sans); color: var(--t-3); white-space: nowrap;
+  }
+  .term-label::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; pointer-events: none;
+    background: linear-gradient(180deg, var(--tg), transparent);
+  }
+  .term-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .term-label b {
+    flex: none; font-weight: var(--fw-semi); letter-spacing: .08em; color: var(--t-1);
+    border: 1px solid var(--n-edge); border-radius: 4px; padding: 3px 6px;
+  }
+  .term-lines { flex: none; }
+  .term-truth {
+    position: sticky; bottom: 0; z-index: 2; flex: none; margin: auto -16px 0; padding: 9px 16px 10px;
+    background: var(--tg); border-top: 1px solid var(--n-line);
+    font: var(--fw-regular) 11.5px/1.45 var(--font-sans); color: var(--t-3); white-space: normal;
+  }
+  .term-truth::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 1px; background: var(--decoy);
+    margin-right: 8px; vertical-align: 1px;
+  }
+  .term-truth::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 10px; pointer-events: none;
+    background: linear-gradient(0deg, var(--tg), transparent);
+  }
+
+  /* ---------- lines ---------- */
+  .tl { display: block; }
+  .tl-p { color: var(--term-prompt); }
+  .tl-c { color: var(--shell); }
+  .tl-o { display: block; color: var(--term-out); }
+  .tl-n { color: var(--t-4); }
+  .tl-n b { color: var(--t-2); font-weight: var(--fw-medium); }
+  .tl-chip {
+    display: inline-block; margin: 2px 0; padding: 0 6px; border-radius: 4px;
+    border: 1px solid var(--decoy-line); background: var(--decoy-wash); color: var(--decoy);
+    font: var(--fw-medium) 11px/1.6 var(--font-sans); white-space: nowrap;
+  }
+  .tl.tl-new .tl-c { background: linear-gradient(90deg, var(--shell-wash), transparent 70%); }
+  .tl-caret {
+    display: inline-block; width: .6em; height: 1.1em; vertical-align: -2px; margin-left: 1px; background: var(--t-2);
+  }
+  /* rows not reached yet while a replay is running (term.js); the screen keeps its height */
+  .term.is-armed .tl.is-future { display: none; }
+  /* a selected step: its lines get a wash and a left rule; the rest keep full colour (M19) */
+  .tl.is-hl { background: var(--shell-wash); box-shadow: inset 2px 0 0 var(--shell); margin: 0 -16px; padding: 0 16px; }
+
+  /* ---------- foot ---------- */
+  .term-foot {
+    display: flex; flex-direction: column; gap: 6px; padding: 8px 14px 9px; flex: none;
+    border-top: 1px solid var(--n-line); font-size: var(--fs-12); color: var(--t-4);
+  }
+  .term-tm { margin: 0; color: var(--t-4); line-height: 1.45; }
+  .term-bar { display: flex; align-items: center; gap: 12px; min-height: 30px; min-width: 0; }
+  .term-bar .sp { flex: 1; }
+  .term-ctl { display: flex; align-items: center; gap: 10px; flex: 0 1 320px; min-width: 0; }
+  .term-ctl:empty { display: none; }
+  .term-pos { flex: none; color: var(--t-3); text-align: right; white-space: nowrap; }
+  .term-btn {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; height: 28px; padding: 0 10px;
+    border-radius: var(--r-1); border: 1px solid var(--n-edge); background: var(--n-3); color: var(--t-2);
+    font: var(--fw-medium) var(--fs-12)/1 var(--font-sans); cursor: pointer;
+  }
+  .term-btn:hover { color: var(--t-1); background: var(--n-4); }
+  .term-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .term-btn[hidden] { display: none; }
+
+  /* the scrubber: one tick per line, steps as bands, an amber playhead */
+  .scrub { flex: 1 1 160px; min-width: 0; padding: 7px 0; cursor: pointer; border-radius: 4px; }
+  .scrub:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .scrub-track { position: relative; height: 14px; border-radius: 4px; background: rgba(255, 255, 255, .03); border: 1px solid var(--n-line); }
+  .scrub-band { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, .035); border-left: 1px solid var(--n-line-strong); }
+  .scrub-band.is-on { background: var(--shell-wash); border-left-color: var(--shell-line); }
+  .scrub-tick { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--t-5); }
+  .scrub-tick.is-cmd { background: var(--n-edge); }
+  .scrub-tick.is-past { background: var(--t-3); }
+  .scrub-tick.is-cmd.is-past { background: var(--shell); }
+  .scrub-head { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--shell); border-radius: 2px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .scrub-head { transition: left var(--d-quick) var(--e-out); }
+  }
+  @media (max-width: 560px) {
+    .scrub { display: none; }
+  }
+  /* phones: a terminal button keeps its 28 px look and gains a 40 px tall tap area */
+  @media (max-width: 767px) {
+    .term-btn { position: relative; }
+    .term-btn::before { content: ""; position: absolute; inset: -7px -2px; }
+  }
+
+  /* ---------- steps beside a pane (the home specimen and the session page) ---------- */
+  .chapters { counter-reset: ch; list-style: none; margin: 0; padding: 0; }
+  .chapters li {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; margin: 0 -8px; padding: 9px 8px;
+    border-bottom: 1px solid var(--n-line); border-radius: var(--r-1); color: var(--t-3);
+  }
+  .chapters li:last-child { border-bottom: 0; }
+  .chapters li::before {
+    counter-increment: ch; content: counter(ch);
+    width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box;
+    font: var(--fw-semi) 10.5px/1 var(--font-mono); color: var(--t-4); border: 1px solid var(--n-line-strong);
+  }
+  .chapters li b { display: block; color: var(--t-2); font-weight: var(--fw-medium); }
+  .chapters .ch-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: var(--fs-12); color: var(--t-4); }
+  .chapters .ch-mk { color: var(--t-2); overflow-wrap: anywhere; }
+  .chapters .ch-say { margin: 4px 0 0; font-size: var(--fs-12); line-height: 1.5; color: var(--t-3); }
+  .chapters .tag-attck {
+    padding: 0 5px; border-radius: 4px; border: 1px solid var(--n-line-strong);
+    font: var(--fw-medium) 10.5px/1.6 var(--font-mono); color: var(--t-3);
+  }
+  /* enhanced by term.js: each step is a button */
+  .chapters li[role="button"] { cursor: pointer; }
+  .chapters li[role="button"]:hover { background: rgba(255, 255, 255, .03); }
+  .chapters li[role="button"]:hover b { color: var(--t-1); }
+  .chapters li:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .chapters li.is-on b { color: var(--t-1); }
+  .chapters li.is-on::before { color: var(--n-1); background: var(--shell); border-color: var(--shell); }
+  .chapters li.is-done::before { color: var(--t-2); border-color: var(--t-4); }
+  .chapters li.is-picked { background: var(--shell-wash); box-shadow: inset 2px 0 0 var(--shell); }
+  .chapters.has-pick li:not(.is-picked) { opacity: .8; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .chapters li { transition: background var(--d-quick) var(--e-out), color var(--d-quick) var(--e-out); }
+  }
+
+  @media print {
+    .term { box-shadow: none; }
+    .term-screen { height: auto; overflow: visible; }
+    .term-label, .term-truth { position: static; }
+    .term-ctl, .scrub { display: none; }
+    .term.is-armed .tl.is-future { display: block; }
+  }
+}

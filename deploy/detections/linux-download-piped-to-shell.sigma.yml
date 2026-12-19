@@ -1,0 +1,27 @@
+title: File downloaded with wget or curl and piped straight into a shell
+id: e3534bee-2a4b-46f2-bbe5-daba691efe47
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py, behind Telnet, SSH and FTP) handles wget and curl,
+  including a download piped into sh, prints a believable transcript and records the address defanged
+  without ever fetching it. A download that is run without being saved is the usual way a first-stage
+  command is written. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  piped:
+    CommandLine|re: '\b(wget|curl)\b[^|;]*\|\s*(sudo\s+)?(ba|da|z)?sh\b'
+  condition: piped
+falsepositives:
+  - Install instructions that people paste on purpose (package managers, language toolchains); allow-list known hosts.
+level: high

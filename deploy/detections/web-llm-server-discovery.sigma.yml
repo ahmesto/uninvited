@@ -1,0 +1,44 @@
+title: Model listing or version request to an LLM server
+id: b2a53129-33d1-4c9a-828c-252fffbf2ddf
+status: experimental
+description: >
+  Basis: the AI model server decoy (uninvited/llmpot.py) answers the discovery calls of Ollama, llama.cpp and
+  vLLM (model list, version, running models, server properties, slots) and records them as "LLM Discovery".
+  Internet scanners and LLMjacking tools ask for the model list first: which models you host decides whether
+  the server is worth using. One request is noise; the same address asking several of these within a few
+  minutes is a scan. Sigma cannot count, so do that in your SIEM. Written from what the decoy models,
+  emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.reconnaissance
+  - attack.t1595.002
+  - attack.discovery
+  - attack.t1046
+logsource:
+  category: webserver
+detection:
+  discovery:
+    cs-uri-stem:
+      - '/api/tags'
+      - '/api/version'
+      - '/api/ps'
+      - '/v1/models'
+      - '/props'
+      - '/slots'
+  get:
+    cs-method:
+      - 'GET'
+      - 'HEAD'
+  condition: discovery and get
+falsepositives:
+  - Monitoring and client applications that read the model list before every session (Open WebUI, editor plugins). Allow-list them.
+  - Authorised exposure scanners.
+level: low
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - cs-user-agent

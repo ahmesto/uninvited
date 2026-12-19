@@ -1,0 +1,115 @@
+/* Uninvited Intel: /intel/visitors. The busiest addresses, filterable by window and kind.
+   Markup from uninvited/pages_visitors.py. The tabs, the number strip, the panel and the table
+   are the shared Intel pieces (intel_kit.py, intel.css); this sheet only lays out the filters,
+   the pager and the cells that are particular to this table. The filters and the pager are
+   plain links, so the page works the same with JavaScript off. */
+@layer pages {
+  .vz { min-width: 0; }
+
+  /* the filters: two groups of links, the current one marked with aria-current */
+  .vz-filters {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5);
+    margin-bottom: var(--s-4); min-width: 0;
+  }
+  .vz-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; }
+  .vz-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
+  .vz-seg a {
+    display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 4px;
+    font: var(--fw-medium) var(--fs-12)/1 var(--font-sans); color: var(--t-3); text-decoration: none;
+    white-space: nowrap;
+  }
+  .vz-seg a:hover { color: var(--t-1); }
+  .vz-seg a[aria-current="page"] { background: var(--n-4); color: var(--t-1); box-shadow: var(--sh-1); }
+  .vz-seg a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* cells */
+  /* the network name is clipped at a fixed width, so the column (and its heading) keeps its room
+     when the table is wider than its box */
+  .vz-net {
+    display: inline-block; max-width: 168px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; vertical-align: middle;
+  }
+  .vz-asn { display: block; font-size: var(--fs-11); }
+  .vz-kind { height: 20px; font-size: var(--fs-11); }
+  .vz-kind[data-kind="research"], .vz-kind[data-kind="tor"] { color: var(--research); }
+  .vz-yes { font-weight: var(--fw-medium); }
+  .vz-camp { font-size: 12px; white-space: nowrap; }
+  a.vz-camp { color: var(--t-2); }
+  a.vz-camp:hover { color: var(--t-1); }
+
+  /* the pager */
+  .vz-pager {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4);
+    margin-top: var(--s-4); font-size: var(--fs-13); color: var(--t-3);
+  }
+  .vz-pg {
+    display: inline-flex; align-items: center; min-height: var(--ctl-h, 32px); padding: 0 12px;
+    border: 1px solid var(--n-line); border-radius: var(--r-1); background: var(--n-2);
+    color: var(--t-2); text-decoration: none;
+  }
+  a.vz-pg:hover { color: var(--t-1); border-color: var(--n-line-strong); }
+  a.vz-pg:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .vz-pg[aria-disabled="true"] { color: var(--t-5); }
+  .vz-pg-at { font-variant-numeric: tabular-nums; }
+
+  .vz-caveat { margin-top: var(--s-4); max-width: 80ch; }
+
+  /* the table above phone width: eleven columns fit a 1440 px window. Long headers, the kind chip
+     and the service tags wrap instead of widening their column, the network name is clipped (its
+     full name is in the title), and the cells sit a little closer. The box around the table
+     (.ik-tbl) still scrolls sideways as the last resort on a narrow tablet. */
+  @media (min-width: 601px) {
+    .vz-table .ik-t th, .vz-table .ik-t td { padding-left: 8px; padding-right: 8px; }
+    .vz-table .ik-t th:first-child, .vz-table .ik-t td:first-child { padding-left: 0; }
+    .vz-table .ik-t th:last-child, .vz-table .ik-t td:last-child { padding-right: 0; }
+    .vz-table .ik-t th { white-space: normal; line-height: 1.25; padding-top: 6px; padding-bottom: 6px; vertical-align: bottom; }
+    .vz-table .ik-t td.vz-kindc, .vz-table .ik-t td.vz-services, .vz-table .ik-t td.vz-network { white-space: normal; }
+    /* floors, so a squeezed column wraps to two lines rather than one word a line */
+    .vz-table .ik-t td.vz-kindc { min-width: 128px; }
+    .vz-table .ik-t td.vz-services { min-width: 120px; }
+    .vz-table .ik-t td.vz-kindc .vz-kind {
+      height: auto; min-height: 20px; max-width: 19ch; padding-top: 2px; padding-bottom: 2px;
+      white-space: normal; line-height: 1.25;
+    }
+    .vz-table .ik-t td.vz-services .ik-tags { flex-wrap: wrap; row-gap: 3px; }
+    .vz-net { max-width: 128px; }
+  }
+
+  @media (max-width: 767px) {
+    .vz-filters { gap: var(--s-2); margin-bottom: var(--s-3); }
+    .vz-filter .label { display: none; }
+    /* a 40 px tall tap area around a 30 px chip: the clear border is part of the link */
+    .vz-seg a {
+      min-height: 40px; padding: 0 8px; border-block: 5px solid transparent; background-clip: padding-box;
+    }
+    .vz-seg a[aria-current="page"] { box-shadow: none; }
+    .vz-pg { min-height: 40px; }
+    .vz .section-h p { font-size: var(--fs-12); margin-top: 2px; }
+    .vz-caveat { display: none; }
+    .vz-panel > .panel-f { font-size: 11px; line-height: 1.45; padding: 10px 16px; }
+    .vz-kind { height: 18px; font-size: 10.5px; }
+  }
+  /* phone cards: the common kind goes without saying (the Kind filter still names it); research
+     scanners and Tor exits keep their chip */
+  @media (max-width: 600px) {
+    .vz-table td.vz-kindc:has(> .vz-kind[data-kind="attack"]) { display: none; }
+    /* every card is two lines at 360 px: the visitor, its kind chip and its events on the first,
+       last seen, typed and exploits on the second. A zero exploit count goes without saying on the
+       card (the table on desktop keeps it); the kind chip gives way before the events do. */
+    .vz-table td.vz-exploits:has(.vz-ex0) { display: none; }
+    .vz-table .ik-t tbody tr { column-gap: 12px; }
+    .vz-table .ik-t tbody tr:has(> td:not(.ik-lead) a) { padding-top: 0; }
+    .vz-table .ik-t tbody tr:has(> td.vz-exploits .vz-ex0) { padding-bottom: 10px; }
+    .vz-table .ik-t tbody tr::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+    .vz-table .ik-t td.ik-lead { flex: 0 0 auto; }
+    .vz-table .ik-t td.vz-kindc {
+      flex: 1 1 0; flex-wrap: nowrap; align-self: center; min-width: 0; overflow: hidden; white-space: nowrap;
+    }
+    .vz-table .ik-t td.vz-kindc > .vz-kind {
+      display: block; flex: 0 1 auto; min-width: 0; line-height: 16px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .vz-table .ik-t td.vz-kindc > .dim { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .vz-table .ik-t td.vz-events { margin-left: auto; flex: none; }
+    .vz-table .ik-t td:not(.ik-lead):not(.vz-kindc):not(.vz-events) { order: 2; }
+  }
+}

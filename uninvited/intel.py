@@ -16,6 +16,9 @@ import ipaddress
 
 # HTTP exploit name (as named in listeners.HTTP_SIGNATURES) -> CVE.
 EXPLOIT_CVE: dict[str, str] = {
+    "EternalBlue Probe": "CVE-2017-0144",
+    "EternalBlue Exploit Attempt": "CVE-2017-0144",
+    "SMBGhost Probe": "CVE-2020-0796",
     "Log4Shell (CVE-2021-44228)": "CVE-2021-44228",
     "Laravel Ignition RCE (CVE-2021-3129)": "CVE-2021-3129",
     "Shellshock (CVE-2014-6271)": "CVE-2014-6271",
@@ -23,6 +26,7 @@ EXPLOIT_CVE: dict[str, str] = {
     "Hikvision RCE (CVE-2021-36260)": "CVE-2021-36260",
     "Hikvision Auth Bypass (CVE-2017-7921)": "CVE-2017-7921",
     "Huawei HG532 RCE (CVE-2017-17215)": "CVE-2017-17215",
+    "NemesIIS RCE (CVE-2026-142748)": "CVE-2026-142748",
 }
 
 # Names the HTTP listener gives to requests that were looking, not attacking.
@@ -32,11 +36,21 @@ GENERIC_EXPLOITS = frozenset({
     "", "Unclassified Probe", "Root Fingerprint", "Open Proxy Probe",
     "HTTP/2 Prior-Knowledge Probe", "MGLNDD Scanner Banner", "Malformed Request",
     "MCP/LLM Endpoint Discovery", "IP Camera Probe", "RTSP Stream Probe",
-    "TLS Handshake on Plain HTTP", "SOCKS Proxy Probe",
+    "TLS Handshake on Plain HTTP", "SOCKS Proxy Probe", "IIS Probe",
+    # Reading a model, container or CI server's front page is a look, not an attack (llmpot.py, cloudpot.py).
+    "LLM Discovery", "Docker API Probe", "Kubelet API Probe", "Cloud Metadata Probe",
+    "Cloud Role Discovery", "Jenkins Probe", "Git Server Probe", "CI Login Attempt",
+    # The database decoys (redispot.py, mongopot.py, elasticpot.py): reading a banner or a node's front page.
+    "Redis Recon", "Mongo Recon", "Elasticsearch Discovery", "Elasticsearch Node Info", "Elasticsearch Plugin Probe",
+    "SMB Admin Share Probe", "SIP Scanner Probe", "MQTT Wildcard Subscribe",
+    "Redis Non-Protocol Probe", "Mongo Non-Protocol Probe", "Elasticsearch Unknown Request",
 })
 
 # Services whose events carry an exploit name, and the industrial protocols.
-HTTP_PROTOS = frozenset({"HTTP", "CAM", "ROUTER", "MCP"})
+HTTP_PROTOS = frozenset({"HTTP", "CAM", "ROUTER", "MCP", "IIS", "LLM", "CLOUD", "ES", "PORTAL"})
+# The database decoys, and the start of every exploit name they give (a name that is not a plain look).
+DB_PROTOS = frozenset({"REDIS", "MONGO", "ES", "MYSQL", "PGSQL", "MSSQL"})
+DB_PREFIXES = ("Redis ", "Mongo ", "Elasticsearch ", "MySQL ", "PostgreSQL ", "SQL Server ")
 ICS_PROTOS = frozenset({"MODBUS", "S7", "ENIP", "DNP3"})
 
 
@@ -57,7 +71,8 @@ CAMERA_EXPLOITS = frozenset({"Hikvision RCE (CVE-2021-36260)", "Hikvision Auth B
 ROUTER_EXPLOITS = frozenset({"Huawei HG532 RCE (CVE-2017-17215)", "TR-064 Router Exploit",
                              "GPON Router Exploit", "Linksys Router Exploit", "IoT Router Exploit"})
 # Named by the AI-endpoint decoy when a client does more than look.
-AI_ABUSE = frozenset({"MCP Tool Call Attempt", "LLM Endpoint Abuse"})
+AI_ABUSE = frozenset({"MCP Tool Call Attempt", "LLM Endpoint Abuse", "LLM Jailbreak Attempt",
+                      "LLM Secret Extraction", "LLM Model Management Abuse"})     # the LLM names equal llmpot.ABUSE_NAMES (a test pins it)
 # Named requests that look for a file or page left exposed, from a list of paths: Wordlist Scanning.
 WORDLIST_HUNTS = frozenset({
     "DotEnv File Exposure", "Git Repository Exposure", "Credential File Exposure",
@@ -68,6 +83,8 @@ WORDLIST_HUNTS = frozenset({
 PRODUCT_PROBES = frozenset({
     "Apache Solr Probe", "Tomcat Manager Probe", "WordPress Probe", "Kubernetes API Probe",
     "Exchange Probe", "VPN Appliance Probe", "Apache Ignite Probe", "GeoServer Probe",
+    # The admin portal decoys (portalpot.py): the bare landing page of a product. A test pins these to portalpot.PROBE_NAMES.
+    "Confluence Probe", "Grafana Probe", "NAS Login Probe", "Webmail Probe", "phpMyAdmin Probe",
 })
 
 TECHNIQUES: dict[str, str] = {
@@ -139,15 +156,28 @@ TAG_DESCRIPTIONS: dict[str, str] = {
     "malware-delivery": "sent a command that downloads malware onto the target",
     "ai-endpoint-scan": "looked for AI tool servers or model endpoints",
     "ai-endpoint-abuse": "tried to call an AI tool or use a model that is not theirs",
+    "cryptojacking": "deployed a cryptocurrency miner through an exposed container or cluster API",
+    "container-escape": "tried to break out of a container or start a privileged one on the host",
+    "cloud-credential-theft": "read cloud role credentials or cluster secrets",
+    "smb-exploit": "sent an exploit or implant check to a Windows file-sharing service",
+    "toll-fraud": "tried to place calls through a phone system",
+    "vnc-open-desktop": "used an open remote desktop",
+    "iot-broker-abuse": "published commands or downloads to a message broker",
+    "database-scan": "connected to an exposed database and looked around",
+    "database-abuse": "read, wrote, wiped or ran code through an exposed database",
     "web-scan": "sent web requests that matched no known exploit",
     "web-exploit": "sent a request matching a named exploit",
+    "iis-scan": "looked for IIS or ASP.NET pages",
+    "nemesiis-exploit": "sent the NemesIIS request (CVE-2026-142748), a pre-auth code execution flaw in ASP.NET on IIS",
     "cve-exploit": "sent a request matching exactly one CVE",
+    "stole-and-reused-secret": "took a secret planted on a decoy and used it to log in or in a command",
+    "shared-stolen-secret": "used a secret planted on a decoy that a different address had read",
     "multi-service": "attacked three or more services",
     "persistent": "on record for a week or longer",
 }
 
 # Tags with their own downloadable list. The rest are still on every record.
-TAG_LISTS = ("persistent", "ssh-bruteforce", "telnet-bruteforce", "rdp-scan", "web-exploit")
+TAG_LISTS = ("persistent", "ssh-bruteforce", "telnet-bruteforce", "rdp-scan", "web-exploit", "nemesiis-exploit")
 
 HIGH_SCORE = 60          # the "high confidence" list
 FADE_DAYS = 3            # list order: a host's weight halves for every 3 days without an attack
@@ -162,8 +192,13 @@ def rank(score: int | None, idle_seconds: float) -> float:
 def behaviour_tags(engaged_by_proto: dict[str, int], exploits: dict[str, int],
                    cves: list[str], span_seconds: float,
                    ics: dict[str, int] | None = None,
-                   creds: dict[str, int] | None = None) -> list[str]:
+                   creds: dict[str, int] | None = None,
+                   honey: bool = False, shared: bool = False) -> list[str]:
     tags: set[str] = set()
+    if honey:
+        tags.add("stole-and-reused-secret")
+    if shared:
+        tags.add("shared-stolen-secret")              # the value was made for another address: it was passed on
     by = {p for p, n in engaged_by_proto.items() if n > 0}
     if "SSH" in by:
         tags.add("ssh-bruteforce")
@@ -212,12 +247,32 @@ def behaviour_tags(engaged_by_proto: dict[str, int], exploits: dict[str, int],
         tags.add("router-exploit")
     if names & {"Open Proxy Probe", "SOCKS Proxy Probe"}:
         tags.add("proxy-scan")
+    if "IIS" in by or "IIS Probe" in names:
+        tags.add("iis-scan")
+    if "NemesIIS RCE (CVE-2026-142748)" in names:
+        tags.add("nemesiis-exploit")
     if "Malware Dropper Command" in names:
         tags.add("malware-delivery")
-    if "MCP/LLM Endpoint Discovery" in names or ("MCP" in by and not names & AI_ABUSE):
+    if "MCP/LLM Endpoint Discovery" in names or ("LLM Discovery" in names) or (by & {"MCP", "LLM"} and not names & AI_ABUSE):
         tags.add("ai-endpoint-scan")
     if names & AI_ABUSE:
         tags.add("ai-endpoint-abuse")
+    if any("Cryptominer" in n for n in names):
+        tags.add("cryptojacking")
+    if any("Escape Attempt" in n or "Privileged Pod Create" in n for n in names):
+        tags.add("container-escape")
+    if names & {"Cloud Credential Theft", "Kubernetes Secrets Read"}:
+        tags.add("cloud-credential-theft")
+    if names & {"EternalBlue Probe", "EternalBlue Exploit Attempt", "DoublePulsar Check", "SMBGhost Probe"}:
+        tags.add("smb-exploit")
+    if "SIP Toll Fraud Attempt" in names:
+        tags.add("toll-fraud")
+    if "VNC Open Desktop Session" in names:
+        tags.add("vnc-open-desktop")
+    if names & {"MQTT Publish Attempt", "Malware Dropper Command"} and "MQTT" in by:
+        tags.add("iot-broker-abuse")
+    if by & DB_PROTOS:
+        tags.add("database-abuse" if any(n.startswith(DB_PREFIXES) for n in named_exploits(exploits)) else "database-scan")
     if cves:
         tags.add("cve-exploit")
     if len(by) >= 3:
@@ -431,7 +486,7 @@ def tags(engaged_by_proto: dict[str, int], exploits: dict[str, int],
     return sorted(techniques), cves
 
 
-def score(engaged: int, protocols: int, span_seconds: float, exploit_names: int) -> int:
+def score(engaged: int, protocols: int, span_seconds: float, exploit_names: int, honey: bool = False) -> int:
     """Confidence that an address is worth blocking, 0 to 100.
 
     Four independent signals, each capped, so the number can be explained in one
@@ -441,7 +496,8 @@ def score(engaged: int, protocols: int, span_seconds: float, exploit_names: int)
       volume       10 / 20 / 30 / 40   at 3 / 10 / 50 / 200 engaged events
       breadth      10 / 20             at 2 / 3 or more protocols engaged
       persistence   5 / 10 / 20        seen over 1 / 3 / 7 or more days
-      exploits     20                  at least one named exploit attempt
+      exploits     20                  at least one named exploit attempt, or one reuse of a secret
+                                       planted on a decoy (the same 20, not added twice)
     """
     total = 0
     for threshold, points in ((200, 40), (50, 30), (10, 20), (3, 10)):
@@ -457,6 +513,6 @@ def score(engaged: int, protocols: int, span_seconds: float, exploit_names: int)
         if days >= threshold:
             total += points
             break
-    if exploit_names:
+    if exploit_names or honey:
         total += 20
     return min(100, total)

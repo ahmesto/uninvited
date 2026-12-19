@@ -1,0 +1,58 @@
+/* Uninvited Intel: /search. The form and the grouped results, from uninvited/search.py.
+   Works with JavaScript off; the palette (palette.js) is the same search in a dialog. */
+@layer pages {
+  .srch { display: grid; gap: var(--s-6); max-width: var(--measure); min-width: 0; }
+  .srch-form { display: grid; gap: var(--s-2); min-width: 0; }
+  .srch-row { display: flex; gap: var(--s-2); min-width: 0; }
+  .srch-in {
+    flex: 1 1 auto; min-width: 0; height: var(--ctl-h); padding: 0 var(--s-3);
+    font: inherit; color: var(--t-1); background: var(--n-2);
+    border: 1px solid var(--n-line-strong); border-radius: var(--r-1);
+  }
+  .srch-in:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .srch-btn {
+    flex: 0 0 auto; height: var(--ctl-h); padding: 0 var(--s-4);
+    font: inherit; font-weight: var(--fw-semi); color: var(--t-1); background: var(--n-3);
+    border: 1px solid var(--n-line-strong); border-radius: var(--r-1); cursor: pointer;
+  }
+  .srch-btn:hover { background: var(--n-4); }
+  .srch-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .srch-tip { margin: 0; }
+  .srch-out { display: grid; gap: var(--s-5); min-width: 0; }
+  .srch-grp { display: grid; gap: var(--s-2); min-width: 0; }
+  .srch-gt { margin: 0; }
+  .srch-list {
+    list-style: none; margin: 0; padding: 0;
+    border-top: 1px solid var(--n-line-strong);
+  }
+  .srch-item {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3);
+    padding: var(--s-3) 0; min-width: 0;
+    box-shadow: inset 0 -1px 0 var(--n-line);
+  }
+  .srch-a { color: var(--t-1); font-family: var(--font-mono); overflow-wrap: anywhere; min-width: 0; }
+  .srch-sub { color: var(--t-3); font-size: var(--fs-12); overflow-wrap: anywhere; min-width: 0; }
+  .srch-hint { margin: 0; color: var(--t-2); }
+
+  /* phones: tighter, and a long group shows its first 8 results until "Show all N" is opened.
+     Without :has() every result shows and the toggle is not shown. Nothing here applies from 768 px up. */
+  .srch-pm { display: none; }
+  @media (max-width: 767px) {
+    .srch { gap: var(--s-5); }
+    .srch-out { gap: var(--s-4); }
+    .srch-item { padding: var(--s-2) var(--s-3); }
+    /* tap targets: a result is one link, so the whole row is that link, at least 44 px tall;
+       the field and the button 40 px tall */
+    .srch-item { position: relative; min-height: 44px; align-content: center; }
+    .srch-a::after { content: ""; position: absolute; inset: 0; }
+    .srch-a:focus-visible { outline: none; }
+    .srch-a:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-1); }
+    .srch-in, .srch-btn { height: 40px; }
+    @supports selector(:has(a)) {
+      .srch-pm { display: block; }
+      .srch-pm:not([open]) .srch-pm-less, .srch-pm[open] .srch-pm-more { display: none; }
+      .srch-fold:not(:has(.srch-pm[open])) .srch-item:nth-child(n+9) { display: none; }
+      .srch-fold:not(:has(.srch-pm[open])) .srch-item:nth-child(8) { box-shadow: none; }
+    }
+  }
+}

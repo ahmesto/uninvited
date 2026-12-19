@@ -1,0 +1,27 @@
+# Request paths used against VPN and remote-access gateways, for Suricata. Local sids 9000271 to 9000280.
+# These are the first requests of public proofs of concept for older, well-known flaws. They were written from memory of the
+# public write-ups and are not observed on the Uninvited sensor, so confirm each path against the advisory you
+# rely on (see the README table of ids to verify). Emulated and untested in Suricata: the tests only check the option
+# syntax and run the content parts against rebuilt requests.
+# Gateways speak TLS. These rules only help where you decrypt the traffic, on a reverse proxy in front of the gateway, or
+# on a decoy that serves plain HTTP. They look at the request line and the cookie, so they fire before any reply.
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED FortiOS SSL VPN language file path traversal"; flow:established,to_server; http.uri; content:"/remote/fgt_lang"; nocase; content:"sslvpn_websession"; nocase; classtype:web-application-attack; sid:9000271; rev:1; metadata:mitre_technique_id T1190, cve 2018-13379;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED FortiOS admin API request with the exploit tool user agent"; flow:established,to_server; http.uri; content:"/api/v2/cmdb/system/admin"; nocase; http.user_agent; content:"Report Runner"; nocase; classtype:web-application-attack; sid:9000272; rev:1; metadata:mitre_technique_id T1190, cve 2022-40684;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Pulse Secure file read through the guacamole path"; flow:established,to_server; http.uri; content:"/dana-na/"; nocase; content:"/dana/html5acc/guacamole/"; nocase; distance:0; classtype:web-application-attack; sid:9000273; rev:1; metadata:mitre_technique_id T1190, cve 2019-11510;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Citrix ADC newbm.pl script request"; flow:established,to_server; http.uri; content:"/vpns/portal/scripts/"; nocase; content:"newbm.pl"; nocase; distance:0; classtype:web-application-attack; sid:9000274; rev:1; metadata:mitre_technique_id T1190, cve 2019-19781;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Citrix ADC directory traversal from the vpn path"; flow:established,to_server; http.uri; content:"/vpn/../vpns/"; nocase; classtype:web-application-attack; sid:9000275; rev:1; metadata:mitre_technique_id T1190, cve 2019-19781;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED GlobalProtect hipreport request with a traversal in the session cookie"; flow:established,to_server; http.uri; content:"/ssl-vpn/hipreport.esp"; nocase; http.cookie; content:"SESSID="; nocase; content:"../"; distance:0; classtype:web-application-attack; sid:9000276; rev:1; metadata:mitre_technique_id T1190, cve 2024-3400;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Cisco ASA web VPN translation table file read"; flow:established,to_server; http.uri; content:"/+CSCOT+/translation-table"; nocase; content:"CSCOE"; nocase; distance:0; classtype:web-application-attack; sid:9000277; rev:1; metadata:mitre_technique_id T1190, cve 2020-3452;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Cisco ASA web VPN session list request"; flow:established,to_server; http.uri; content:"/+CSCOE+/files/file_list.json"; nocase; classtype:web-application-attack; sid:9000278; rev:1; metadata:mitre_technique_id T1190, cve 2018-0296;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Ivanti Connect Secure authentication bypass path"; flow:established,to_server; http.uri; content:"/api/v1/totp/user-backup-code/"; nocase; content:"../"; distance:0; classtype:web-application-attack; sid:9000279; rev:1; metadata:mitre_technique_id T1190, cve 2023-46805;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Citrix ADC gateway test page with an event and target"; flow:established,to_server; http.uri; content:"/gwtest/formssso"; nocase; content:"event=start"; nocase; content:"target="; nocase; classtype:web-application-attack; sid:9000280; rev:1; metadata:mitre_technique_id T1190, cve 2023-3519;)

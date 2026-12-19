@@ -1,0 +1,38 @@
+title: Container created, started or run through the Docker Engine API over HTTP
+id: b2a5b600-4c22-436a-8c70-d13ff80ffc0a
+status: experimental
+description: >
+  Basis: the container API decoy (uninvited/cloudpot.py, Docker Engine on 2375) accepts a pull, a create, a
+  start and an exec from anyone, keeps them as a row in a small per-visitor table (nothing runs) and records
+  the image, command, mounts and flags as "Docker Cryptominer Deploy", "Docker Container Escape Attempt" or
+  "Docker Container Create". A real daemon with its TCP socket open without TLS client certificates gives
+  the same stranger root on the host. This rule needs request logs from something that sees the daemon's HTTP
+  traffic (a reverse proxy, a load balancer, a sensor with HTTP logging). Written from what the decoy models,
+  emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1610
+  - attack.t1609
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: webserver
+detection:
+  create_start:
+    cs-uri-stem|re: '^/(v1\.[0-9]{2}/)?(containers/create|containers/[0-9a-f]{12,64}/(start|exec)|exec/[0-9a-f]{12,64}/start|images/create|build)$'
+  post:
+    cs-method: 'POST'
+  condition: create_start and post
+falsepositives:
+  - CI runners, deployment tools and Docker clients that use the TCP API on purpose. If you do, the port should be behind TLS client certificates; allow-list those client addresses.
+  - A development machine that exposes the socket on the local network.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - sc-status

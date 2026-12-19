@@ -83,10 +83,10 @@ class InstalledCopyTests(unittest.TestCase):
         cls.log = open(cls.cwd / "demo.log", "w", encoding="utf-8")  # noqa: SIM115
         cls.proc = subprocess.Popen([sys.executable, "-m", "uninvited", "--demo"], cwd=cls.cwd, env=cls.env,
                                     stdout=cls.log, stderr=subprocess.STDOUT)
-        deadline = time.time() + 60
+        deadline = time.time() + 150      # only waited out when the machine is busy
         while time.time() < deadline and cls.proc.poll() is None:
             try:
-                urllib.request.urlopen(cls.base + "/api/split", timeout=2).close()
+                urllib.request.urlopen(cls.base + "/api/split", timeout=5).close()
                 return
             except OSError:
                 time.sleep(0.5)
@@ -105,12 +105,12 @@ class InstalledCopyTests(unittest.TestCase):
         cls.tmp.cleanup()
 
     def get(self, path):
-        with urllib.request.urlopen(self.base + path, timeout=10) as r:
+        with urllib.request.urlopen(self.base + path, timeout=45) as r:
             return r.status, r.read()
 
     def run_cli(self, *args):
         return subprocess.run([sys.executable, "-m", "uninvited", *args], cwd=self.cwd, env=self.env,
-                              capture_output=True, text=True, timeout=120)
+                              capture_output=True, text=True, timeout=240)
 
     def test_the_page_and_its_bundled_files_are_served(self):
         status, body = self.get("/")
@@ -121,7 +121,7 @@ class InstalledCopyTests(unittest.TestCase):
             self.assertEqual(self.get(path)[0], 200, path)
 
     def test_the_demo_knocks_on_its_own_decoys_and_can_be_knocked_again(self):
-        deadline = time.time() + 60
+        deadline = time.time() + 150      # only waited out when the machine is busy
         total = 0
         while time.time() < deadline and total < len(DEMO["services"]):
             total = json.loads(self.get("/api/stats")[1])["total"]

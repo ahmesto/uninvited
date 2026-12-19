@@ -184,17 +184,20 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(len(json.loads(r["exploits"])), 5)
         self.assertEqual(r["hits"], MAX_SOURCES + 30)
 
-    def test_the_table_is_capped(self):
+    def test_the_table_is_capped_by_evicting_the_weakest(self):
         import uninvited.store as st
         original = st.MAX_DROPPERS
         st.MAX_DROPPERS = 3
         try:
-            for i in range(6):
-                self.store.record(self.knock("198.51.100.7", url=f"http://45.9.148.{i + 1}/x"))
+            self.store.record(self.knock("198.51.100.7", ts=1000, url="http://45.9.148.1/x"))
+            self.store.record(self.knock("198.51.100.8", ts=1001, url="http://45.9.148.1/x"))   # 2 hits
+            for i in range(2, 7):
+                self.store.record(self.knock("198.51.100.7", ts=1000 + i, url=f"http://45.9.148.{i}/x"))
             self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM droppers").fetchone()[0], 3)
-            # a URL already held still counts
-            self.store.record(self.knock("198.51.100.8", url="http://45.9.148.1/x"))
-            self.assertEqual(self.store.db.execute("SELECT hits FROM droppers WHERE url = 'http://45.9.148.1/x'").fetchone()[0], 2)
+            # new URLs keep getting in; the repeated one survives
+            urls = {r[0] for r in self.store.db.execute("SELECT url FROM droppers")}
+            self.assertIn("http://45.9.148.1/x", urls)
+            self.assertIn("http://45.9.148.6/x", urls)
         finally:
             st.MAX_DROPPERS = original
 

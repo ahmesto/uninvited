@@ -15,8 +15,9 @@ RestartSec=5
 TimeoutStopSec=15
 KillMode=mixed
 
-# The daemon binds high ports only; nftables redirects the real ones. Uncomment
-# the next line instead if you switched config.yaml to well known ports.
+# The daemon binds high ports only; the gateway forwards the well known ones to
+# them (or an nftables redirect on this machine does). The next line is for a
+# config that listens on well known ports instead.
 # AmbientCapabilities=CAP_NET_BIND_SERVICE
 
 # This process handles hostile input all day. Give it as little as possible.

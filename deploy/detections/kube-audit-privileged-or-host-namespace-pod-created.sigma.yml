@@ -1,0 +1,44 @@
+title: Pod created with privileges or the host's namespaces outside the system namespace
+id: 18eb2c18-9a03-4959-9594-23c0d79baa11
+status: experimental
+description: >
+  Basis: the container API decoy (uninvited/cloudpot.py) scores pod, deployment and daemon-set creates by
+  the same flags as Docker ones: privileged containers, the host's process, network or IPC namespace, and
+  host paths mounted from the node. A pod with those settings is a way to reach the node and every
+  credential on it. This rule reads the API server's audit log. The field names follow the audit event
+  layout (requestObject is only present at request-body audit level), so check them against your own
+  logs. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.privilege-escalation
+  - attack.t1611
+  - attack.execution
+  - attack.t1610
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  create_pod:
+    verb: 'create'
+    objectRef.resource: 'pods'
+  privileged:
+    requestObject.spec.containers.securityContext.privileged: true
+  host_namespace:
+    - requestObject.spec.hostPID: true
+    - requestObject.spec.hostNetwork: true
+    - requestObject.spec.hostIPC: true
+  filter_system:
+    objectRef.namespace: 'kube-system'
+  condition: create_pod and (privileged or host_namespace) and not filter_system
+falsepositives:
+  - Network plugins, storage drivers, node agents and log collectors run privileged or on the host network by design. Most live in kube-system, which is filtered; add the namespaces you use for the rest.
+  - Debug pods that engineers start on purpose.
+level: medium
+fields:
+  - user.username
+  - sourceIPs
+  - objectRef.namespace
+  - objectRef.name

@@ -1,0 +1,48 @@
+title: Cryptocurrency miner started from a command line
+id: 38e315dc-735a-4459-9504-b1931c74fb21
+status: experimental
+description: >
+  Basis: the container API decoy (uninvited/cloudpot.py) and the pretend Linux shell recognise miners by the
+  words they leave on a command line (a stratum address, the donate-level flag, the common miner names and
+  the names of the best-known miner malware) and record the pool and wallet defanged as
+  "Docker Cryptominer Deploy". Putting a miner on someone else's server is the commonest reason an
+  exposed container API, Redis or database is attacked. Written from what the decoy models, emulated and not
+  run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.impact
+  - attack.t1496
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  words:
+    CommandLine|contains:
+      - 'stratum+tcp://'
+      - 'stratum+ssl://'
+      - 'stratum+tls://'
+      - '--donate-level'
+      - 'xmrig'
+      - 'xmr-stak'
+      - 'cpuminer'
+      - 'minerd '
+      - 'kdevtmpfsi'
+      - 'kinsing'
+  names:
+    Image|endswith:
+      - '/xmrig'
+      - '/kdevtmpfsi'
+      - '/kinsing'
+      - '/minerd'
+  condition: words or names
+falsepositives:
+  - Authorised mining on hardware you own, and security teams that test with a miner.
+  - A directory or a user that happens to contain one of these words; the words are matched anywhere on the line.
+level: high
+fields:
+  - User
+  - ParentImage
+  - CommandLine

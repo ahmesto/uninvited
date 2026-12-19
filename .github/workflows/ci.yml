@@ -26,6 +26,7 @@ jobs:
         run: |
           python -m uninvited --check -c config.example.yaml
           python -m uninvited --check -c config.quickstart.yaml
+          python -m uninvited --check -c config.docker.yaml
       - name: Shell scripts parse
         run: for f in deploy/*.sh; do bash -n "$f"; done
 
@@ -45,6 +46,7 @@ jobs:
           for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/api/split && break; sleep 1; done
           curl -fsS http://127.0.0.1:8090/ | grep -q "<title>"
           curl -fsS -o /dev/null http://127.0.0.1:8090/static/vendor/flags/nl.png
+          curl -fsS -o /dev/null http://127.0.0.1:8090/static/ds/tokens.css
           uninvited --knock | tee knock.log
           grep -Eq "^([0-9]+) of \1 decoys answered" knock.log
           uninvited --example-config > config.yaml

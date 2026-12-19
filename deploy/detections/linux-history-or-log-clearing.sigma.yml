@@ -1,0 +1,36 @@
+title: Shell history cleared or system logs truncated
+id: ac60f0b3-bd90-4955-92fb-d32afa40e48e
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py) handles history -c and the invented disk holds a
+  shell history file and log files, so a visitor who tidies up after themselves is recorded doing it. This
+  rule covers clearing history (history -c, an unset or nulled HISTFILE, removing .bash_history) and
+  truncating or deleting the login and system logs. Written from what the decoy models, emulated and not
+  run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.defense-evasion
+  - attack.t1070.003
+  - attack.t1070.002
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  history:
+    CommandLine|contains:
+      - 'history -c'
+      - 'unset histfile'
+      - 'histfile=/dev/null'
+      - 'histsize=0'
+      - 'rm -f ~/.bash_history'
+      - 'rm ~/.bash_history'
+      - '> ~/.bash_history'
+  logs:
+    CommandLine|re: '(>\s*|truncate\s+-s\s*0\s+|rm\s+(-\w+\s+)*)/var/log/(wtmp|btmp|lastlog|auth\.log|syslog|messages|secure)\b'
+  condition: history or logs
+falsepositives:
+  - Administrators clearing their own history; log rotation scripts that truncate on purpose.
+level: medium

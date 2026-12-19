@@ -1,0 +1,37 @@
+title: bitsadmin transfer job pointed at a URL
+id: bbc362d0-cd43-4208-9fe4-e065877351ab
+status: experimental
+description: >
+  Basis: the Windows decoy shell (uninvited/winshell.py) answers bitsadmin /transfer as a finished download
+  and records the address, defanged and never fetched; the feed labels it a second-stage download
+  (uninvited/nemesiis.py, intent "download"). A BITS job created from the command line with a web address in
+  it is a download whose destination you can read in the same line. Written from what the decoy models,
+  emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.defense-evasion
+  - attack.t1197
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  image:
+    Image|endswith: '\bitsadmin.exe'
+  verb:
+    CommandLine|contains:
+      - '/transfer'
+      - '/addfile'
+  url:
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - 'ftp://'
+  condition: image and verb and url
+falsepositives:
+  - Software distribution that still uses bitsadmin from scripts; allow-list the internal host.
+level: high

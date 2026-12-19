@@ -76,28 +76,30 @@ class PageTests(unittest.TestCase):
     def tearDown(self):
         self.store.close()
 
-    def test_the_page_carries_the_card_tags_and_escapes_everything(self):
-        r = self.client.get("/ip/45.33.32.20")
+    def test_a_link_by_address_opens_the_key_page_which_escapes_everything(self):
+        r = self.client.get("/ip/45.33.32.20", follow_redirects=False)
+        self.assertEqual(r.status_code, 301)
+        self.assertRegex(r.headers["location"], r"^/ip/[a-z2-7]{16}$")
+        r = self.client.get(r.headers["location"])
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.headers["content-type"].startswith("text/html"))
-        self.assertIn('property="og:image" content="https://', r.text)
-        self.assertIn("/ip/45.33.32.20/card.png", r.text)
-        self.assertIn("45.33.32.20", r.text)
+        self.assertIn("45.33.32.20", r.text)                         # in the body of its own page only
+        self.assertNotIn("/ip/45.33.32.20", r.text)
         self.assertNotIn(EVIL, r.text)
         self.assertIn("&lt;script&gt;", r.text)
-        self.assertNotIn("<script", r.text.lower().replace("<script>alert", ""))  # no inline script at all
+        self.assertNotRegex(r.text, r'<script(?![^>]*\ssrc=)(?![^>]*\stype="application/json")')
         self.assertIn("evidence", r.text)
         self.assertIn("Report a wrong entry", r.text)
 
-    def test_an_unseen_address_is_a_page_that_says_so_and_is_not_indexed(self):
-        r = self.client.get("/ip/45.33.32.99")
-        self.assertEqual(r.status_code, 200)
-        self.assertIn("never seen that address", r.text)
+    def test_an_unseen_address_has_no_page_and_is_not_indexed(self):
+        r = self.client.get("/ip/45.33.32.99", headers={"Accept": "text/html"})
+        self.assertEqual(r.status_code, 404)
         self.assertIn('name="robots" content="noindex"', r.text)
+        self.assertNotIn("45.33.32.99", r.text)
 
     def test_private_and_bad_addresses(self):
-        self.assertEqual(self.client.get("/ip/10.0.0.1").status_code, 200)
-        self.assertIn("cannot be in the data", self.client.get("/ip/10.0.0.1").text)
+        self.assertEqual(self.client.get("/ip/10.0.0.1").status_code, 404)
+        self.assertNotIn("10.0.0.1", self.client.get("/ip/10.0.0.1").text)
         self.assertEqual(self.client.get("/ip/not-an-address").status_code, 400)
         self.assertEqual(self.client.get("/ip/not-an-address/card.png").status_code, 400)
 
@@ -117,6 +119,14 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("leaves", v)        # the expiry is advice for a copy, not when it leaves the lists
         svg = ippage.card_svg({"found": True, "ip": "203.0.113.1", "actor": {"isp": EVIL}, "score": 90, "listed": {}}, "example.org", "Uninvited")
         self.assertNotIn(EVIL, svg)
+
+    def test_the_card_foot_names_the_page_by_key_never_by_address(self):
+        # stage80: the address is printed in full on the card, but the foot is /ip/{key}
+        d = {"found": True, "ip": "203.0.113.1", "actor": {}, "score": 10, "listed": {}}
+        svg = ippage.card_svg(d, "example.org", "Uninvited", "/ip/abcdefghijklmnop")
+        self.assertIn(">example.org/ip/abcdefghijklmnop<", svg)
+        self.assertNotIn("/ip/203.0.113.1", svg)
+        self.assertNotIn("/ip/", ippage.card_svg(d, "example.org", "Uninvited"))
 
     def test_the_feed_endpoint_takes_a_kind(self):
         self.store.record(knock(int(time.time()) - 9000, proto="CAM", ip="45.33.32.30", lines=[("path", "/")]))

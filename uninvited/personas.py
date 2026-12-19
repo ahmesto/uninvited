@@ -15,15 +15,21 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, field
+from email.utils import formatdate
+
+from . import nemesiis, winshell
 
 # The model names a decoy uses when the config sets none. They are public with this code, so a
 # sensor that keeps them can be found by searching for them (configcheck warns about it).
 CAM_MODEL = "IPC-2100"
 ROUTER_MODEL = "WR-1200"
+IIS_SERVER = "Microsoft-IIS/10.0"
 
 REASONS = {200: "OK", 202: "Accepted", 302: "Found", 401: "Unauthorized", 403: "Forbidden",
-           404: "Not Found", 405: "Method Not Allowed", 429: "Too Many Requests"}
+           404: "Not Found", 405: "Method Not Allowed", 429: "Too Many Requests",
+           500: "Internal Server Error"}
 
 DIGEST_USER = re.compile(r'username="([^"]{0,120})"', re.I)
 
@@ -39,6 +45,7 @@ class HttpRequest:
     user: str | None = None
     password: str | None = None
     auth: str = ""                   # "basic", "digest" or ""
+    peer: str = ""                   # the client address, set by the listener; keys a pretend-shell session
 
     @property
     def route(self) -> str:
@@ -53,14 +60,64 @@ class Reply:
     content_type: str = "text/html"
     headers: list[tuple[str, str]] = field(default_factory=list)
 
-    def render(self, server: str) -> bytes:
-        head = [f"HTTP/1.1 {self.status} {REASONS.get(self.status, 'OK')}",
-                f"Server: {server}",
-                f"Content-Type: {self.content_type}",
-                f"Content-Length: {len(self.body)}",
-                "Connection: close"]
-        head += [f"{k}: {v}" for k, v in self.headers]
+    def render(self, server: str, now: float | None = None) -> bytes:
+        """The reply as bytes. The header set and its order follow the stack the Server banner
+        names (see stack_of), and Date is the current UTC time unless `now` (epoch seconds) is given."""
+        stack = stack_of(server)
+        date = http_date(clock() if now is None else now)
+        ct, cl = self.content_type, str(len(self.body))
+        extra = [(k, v) for k, v in self.headers]
+        if stack == "iis":
+            # Cache-Control, Content-Type, Server, other headers, ASP.NET's, Date, Content-Length.
+            fw = [(k, v) for k, v in extra if k.lower() in ("x-aspnet-version", "x-powered-by")]
+            pre = [(k, v) for k, v in extra if k.lower() == "cache-control"]
+            mid = [(k, v) for k, v in extra if (k, v) not in fw and (k, v) not in pre]
+            pairs = [*pre, ("Content-Type", ct), ("Server", server), *mid, *fw, ("Date", date),
+                     ("Content-Length", cl), ("Connection", "close")]
+        elif stack == "uvicorn":
+            pairs = [("date", date), ("server", server), ("content-length", cl), ("content-type", ct),
+                     *[(k.lower(), v) for k, v in extra], ("connection", "close")]
+        elif stack == "mini_httpd":
+            # A static file also carries Last-Modified and Accept-Ranges; an error page does not.
+            static = [("Last-Modified", MINI_LAST_MODIFIED), ("Accept-Ranges", "bytes")] if self.status == 200 else []
+            pairs = [("Server", server), *extra, ("Content-Type", ct), ("Date", date), *static,
+                     ("Connection", "close"), ("Content-Length", cl)]
+        elif stack == "appweb":
+            pairs = [("Date", date), ("Server", server), ("Content-Length", cl), ("Content-Type", ct),
+                     ("Connection", "close"), *extra]
+        elif stack == "go":
+            pairs = [("Content-Type", ct), *extra, ("Date", date), ("Content-Length", cl)]
+        elif stack == "gsoap":
+            # gSOAP sends no Date header.
+            pairs = [("Server", server), ("Content-Type", ct), ("Content-Length", cl),
+                     ("Connection", "close"), *extra]
+        else:                                           # nginx, and anything unrecognised
+            pairs = [("Server", server), ("Date", date), ("Content-Type", ct), ("Content-Length", cl),
+                     ("Connection", "close"), *extra]
+        head = [f"HTTP/1.1 {self.status} {REASONS.get(self.status, 'OK')}"] + [f"{k}: {v}" for k, v in pairs]
         return ("\r\n".join(head) + "\r\n\r\n").encode("latin-1", "replace") + self.body
+
+
+# Tests replace this to fix the clock; nothing else should.
+clock = time.time
+MINI_LAST_MODIFIED = "Tue, 03 Mar 2020 09:12:44 GMT"
+
+
+def http_date(epoch: float) -> str:
+    """RFC 7231 IMF-fixdate, always in GMT."""
+    return formatdate(epoch, usegmt=True)
+
+
+def stack_of(server: str) -> str:
+    """Which web server a Server banner claims to be."""
+    s = server.lower()
+    if not s.strip():
+        return "go"                     # a Go net/http server (Ollama) sends no Server header at all
+    for key, name in (("microsoft-iis", "iis"), ("uvicorn", "uvicorn"), ("mini_httpd", "mini_httpd"),
+                      ("app-webs", "appweb"), ("gsoap", "gsoap")):
+        if key in s:
+            return name
+    return "nginx"
 
 
 def parse_auth(headers: dict[str, str]) -> tuple[str | None, str | None, str]:
@@ -98,9 +155,65 @@ def _challenge_basic(realm: str) -> list[tuple[str, str]]:
     return [("WWW-Authenticate", f'Basic realm="{realm}"')]
 
 
-def not_found(server: str) -> Reply:
-    return Reply(404, _html("404 Not Found",
-                            f"<center><h1>404 Not Found</h1></center><hr><center>{server}</center>"))
+MINI_DETAIL = {401: "Authorization required for the URL '{path}'.", 403: "File is protected.",
+               404: "File not found.", 405: "Method not allowed."}
+
+
+def _iis_page(status: int, headline: str, detail: str) -> bytes:
+    title = f"{status} - {headline}"
+    return (
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">'
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; '
+        f'charset=iso-8859-1" /><title>{title}</title></head><body>'
+        '<div id="header"><h1>Server Error</h1></div><div id="content"><div class="content-container"><fieldset>'
+        f'<h2>{title}</h2><h3>{detail}</h3></fieldset></div></div></body></html>').encode()
+
+
+def error_page(status: int, server: str, path: str = "", headers=None) -> Reply:
+    """An error reply written the way the stack named in `server` writes it, so the body never
+    disagrees with the Server header. Used for 401, 403, 404 and 405."""
+    reason = REASONS.get(status, "Error")
+    headers = list(headers or [])
+    stack = stack_of(server)
+    if stack == "uvicorn":
+        # FastAPI answers {"detail": ...}; a path under Ollama's own prefixes gets Ollama's plain text.
+        if status == 404 and path.lower().startswith(("/api/", "/v1/")):
+            return Reply(404, b"404 page not found", "text/plain; charset=utf-8", headers=headers)
+        return Reply(status, json.dumps({"detail": reason}, separators=(",", ":")).encode(),
+                     "application/json", headers=headers)
+    if stack == "mini_httpd":
+        detail = MINI_DETAIL.get(status, reason).format(path=re.sub(r"[^\w./~%-]", "", path)[:80] or "/")
+        body = (f'<HTML><HEAD><TITLE>{status} {reason}</TITLE></HEAD>\n'
+                '<BODY BGCOLOR="#cc9999" TEXT="#000000" LINK="#2020ff" VLINK="#4040cc">\n'
+                f'<H4>{status} {reason}</H4>\n{detail}\n<HR>\n'
+                f'<ADDRESS><A HREF="http://www.acme.com/software/mini_httpd/">{server}</A></ADDRESS>\n'
+                '</BODY></HTML>\n')
+        return Reply(status, body.encode(), "text/html", headers=headers)
+    if stack == "appweb":
+        body = (f"<html><head><title>Document Error: {reason}</title></head>\r\n"
+                f"<body><h2>Access Error: {status} -- {reason}</h2></body></html>\r\n")
+        return Reply(status, body.encode(), "text/html", headers=headers)
+    if stack == "iis":
+        iis = {401: ("Unauthorized: Access is denied due to invalid credentials.",
+                     "You do not have permission to view this directory or page using the credentials that you supplied."),
+               403: ("Forbidden: Access is denied.",
+                     "You do not have permission to view this directory or page using the credentials that you supplied."),
+               404: ("File or directory not found.",
+                     "The resource you are looking for might have been removed, had its name changed, or is temporarily unavailable."),
+               405: ("HTTP verb used to access this page is not allowed.",
+                     "The page you are looking for cannot be displayed because an invalid method (HTTP verb) was used to attempt access.")}
+        head, detail = iis.get(status, (reason, reason))
+        return Reply(status, _iis_page(status, head, detail), "text/html", headers=headers)
+    if stack == "gsoap":
+        return Reply(status, b"", "text/plain", headers=headers)
+    body = (f"<html>\r\n<head><title>{status} {reason}</title></head>\r\n<body>\r\n"
+            f"<center><h1>{status} {reason}</h1></center>\r\n<hr><center>{server}</center>\r\n"
+            "</body>\r\n</html>\r\n")
+    return Reply(status, body.encode(), "text/html", headers=headers)
+
+
+def not_found(server: str, path: str = "") -> Reply:
+    return error_page(404, server, path)
 
 
 # --------------------------------------------------------------------- camera
@@ -112,6 +225,7 @@ def camera(req: HttpRequest, cfg: dict) -> tuple[Reply, dict]:
     """A network camera web server in the style of the most common vendor. Returns
     the reply and extra fields for the log."""
     model = str(cfg.get("model", CAM_MODEL))[:40]
+    cam_server = str(cfg.get("server", "App-webs/"))
     route = req.route
 
     if req.method == "PUT" and route == "/sdk/weblanguage":
@@ -136,15 +250,15 @@ def camera(req: HttpRequest, cfg: dict) -> tuple[Reply, dict]:
         return Reply(200, page), {}
 
     if route.startswith(("/isapi/", "/onvif", "/streaming/", "/system/", "/picture", "/sdk/")):
-        return (Reply(401, _html("401", "Unauthorized"), headers=_challenge_digest(model)),
+        return (error_page(401, cam_server, req.path, _challenge_digest(model)),
                 {"challenge": "digest"})
 
     if route.startswith(("/cgi-bin/", "/snapshot", "/video", "/mjpeg", "/axis-cgi/", "/live", "/image",
                          "/rpc2")):
-        return (Reply(401, _html("401", "Unauthorized"), headers=_challenge_basic(model)),
+        return (error_page(401, cam_server, req.path, _challenge_basic(model)),
                 {"challenge": "basic"})
 
-    return not_found(str(cfg.get("server", "App-webs/"))), {}
+    return not_found(cam_server, req.path), {}
 
 
 # Which vendor a stream path belongs to. Scanners ask for the path of the camera
@@ -189,6 +303,8 @@ def rtsp(req: HttpRequest, cfg: dict) -> tuple[bytes, dict]:
 def router(req: HttpRequest, cfg: dict, service: str = "web") -> tuple[Reply, dict]:
     """A consumer router: its web interface, or its TR-069 management port."""
     model = str(cfg.get("model", ROUTER_MODEL))[:40]
+    # The banner the listener sends (RouterListener.server_banner), so body and header agree.
+    srv = str(cfg.get("server", "gSOAP/2.7" if service == "tr069" else "mini_httpd/1.19 19dec2003"))
     route = req.route
 
     if service == "tr069":
@@ -197,7 +313,7 @@ def router(req: HttpRequest, cfg: dict, service: str = "web") -> tuple[Reply, di
                     '"http://schemas.xmlsoap.org/soap/envelope/"><SOAP-ENV:Body></SOAP-ENV:Body>'
                     '</SOAP-ENV:Envelope>')
             return Reply(200, body.encode(), "text/xml"), {"emulated": "tr069-soap"}
-        return (Reply(401, b"", "text/plain", headers=_challenge_digest(model)),
+        return (error_page(401, str(cfg.get("server", "gSOAP/2.7")), req.path, _challenge_digest(model)),
                 {"challenge": "digest"})
 
     if route.startswith("/hnap1"):
@@ -221,10 +337,80 @@ def router(req: HttpRequest, cfg: dict, service: str = "web") -> tuple[Reply, di
         return Reply(200, page), {}
 
     if route in ("/", "/index.html", "/admin", "/admin/"):
-        return (Reply(401, _html("401 Unauthorized", "Unauthorized"), headers=_challenge_basic(model)),
-                {"challenge": "basic"})
+        return (error_page(401, srv, req.path, _challenge_basic(model)), {"challenge": "basic"})
 
-    return not_found(str(cfg.get("server", "mini_httpd/1.19"))), {}
+    return not_found(srv, req.path), {}
+
+
+# ------------------------------------------------------------------------ IIS
+
+IIS_WELCOME = (
+    b'<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">'
+    b'<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; '
+    b'charset=iso-8859-1" /><title>IIS Windows Server</title></head><body><div id="container">'
+    b'<h1>Internet Information Services</h1><p>Welcome</p></div></body></html>')
+
+IIS_NOT_FOUND = (
+    b'<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">'
+    b'<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; '
+    b'charset=iso-8859-1" /><title>404 - File or directory not found.</title></head><body>'
+    b'<div id="header"><h1>Server Error</h1></div><div id="content"><div class="content-container"><fieldset>'
+    b'<h2>404 - File or directory not found.</h2><h3>The resource you are looking for might have been removed, '
+    b'had its name changed, or is temporarily unavailable.</h3></fieldset></div></div></body></html>')
+
+IIS_FORBIDDEN = (
+    b'<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">'
+    b'<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; '
+    b'charset=iso-8859-1" /><title>403 - Forbidden: Access is denied.</title></head><body>'
+    b'<div id="header"><h1>Server Error</h1></div><div id="content"><div class="content-container"><fieldset>'
+    b'<h2>403 - Forbidden: Access is denied.</h2><h3>You do not have permission to view this directory or '
+    b'page using the credentials that you supplied.</h3></fieldset></div></div></body></html>')
+
+# The headers a framework page carries. ASP.NET adds the first two to every page it handles.
+IIS_ASPNET_HEADERS = [("X-AspNet-Version", "4.0.30319"), ("X-Powered-By", "ASP.NET")]
+
+
+def iis(req: HttpRequest, cfg: dict) -> tuple[Reply, dict]:
+    """A Windows web server running IIS with classic ASP.NET, the target of NemesIIS
+    (CVE-2026-142748). Returns the reply and extra fields for the log.
+
+    A request in the shape of that attack gets what a vulnerable server gives back when the
+    injected code has run. Nothing in the request is run. winshell reads the injected code with a
+    strict, bounded reader and answers from a table of made-up output about one invented machine, so
+    a scanner that checks the result finds a vulnerable server and goes on to the second stage, whose
+    commands and download addresses are recorded and never fetched. With `shell: false` in the
+    service's settings the answer is an empty 200 and the attempt alone is recorded."""
+    route = req.route
+    if nemesiis.detect_request(req) is not None:
+        headers = [("Cache-Control", "private"), *IIS_ASPNET_HEADERS]
+        extra: dict = {"emulated": "nemesiis-vulnerable"}
+        body = b""
+        if cfg.get("shell", True):
+            result = winshell.respond(req.target, req.headers, req.peer)
+            body = result.body.encode("utf-8", "replace")
+            headers += result.headers
+            if result.steps:
+                # the same row every decoy with a pretend shell keeps: what ran, what it answered, what it was for,
+                # the addresses it asked for (defanged, never fetched) and what it left behind
+                extra["shell"] = [{"cmd": s["cmd"], "out": s["out"][:600], "honey": s["honey"],
+                                   "intents": list(s.get("intents") or [])[:8], "fetch": list(s.get("fetch") or [])[:5],
+                                   "persist": list(s.get("persist") or [])[:5],
+                                   **({"reuse_label": str(s["reuse_label"])[:40]} if s.get("reuse_label") else {})} for s in result.steps]
+            elif result.body:
+                extra["shell"] = []
+                extra["reply"] = result.body[:200]       # a check with no command: what it was told
+        return Reply(200, body, "text/html; charset=utf-8", headers=headers), extra
+
+    if route in ("/", "/iisstart.htm", "/iisstart.html"):
+        return Reply(200, IIS_WELCOME, "text/html"), {}
+    if route.endswith((".aspx", ".asmx", ".ashx")):
+        return Reply(404, IIS_NOT_FOUND, "text/html", headers=list(IIS_ASPNET_HEADERS)), {}
+    if route.startswith(("/aspnet_client", "/app_data", "/bin", "/_vti_pvt")):
+        return Reply(403, IIS_FORBIDDEN, "text/html"), {}
+    if route.startswith(("/certsrv", "/iisadmin", "/admin")):
+        return (error_page(401, IIS_SERVER, req.path, _challenge_basic(str(cfg.get("name", "Server")))),
+                {"challenge": "basic"})
+    return Reply(404, IIS_NOT_FOUND, "text/html"), {}
 
 
 # ----------------------------------------------------------------- AI endpoint
@@ -300,7 +486,7 @@ def mcp(req: HttpRequest, cfg: dict) -> tuple[Reply, dict, str | None]:
         return _json(200, {"models": [{"name": model, "model": model, "size": 4920753328}]}), \
             {"service": "ollama"}, None
     if route == "/api/version" and req.method == "GET":
-        return _json(200, {"version": "0.5.1"}), {"service": "ollama"}, None
+        return _json(200, {"version": "0.5.7"}), {"service": "ollama"}, None
     if route in ("/v1/chat/completions", "/v1/completions", "/api/chat", "/api/generate") \
             and req.method == "POST":
         # Someone using a model that is not theirs. The prompt is in the raw capture.
@@ -308,4 +494,8 @@ def mcp(req: HttpRequest, cfg: dict) -> tuple[Reply, dict, str | None]:
                                       "type": "rate_limit_error"}}),
                 {"service": "llm"}, "LLM Endpoint Abuse")
 
-    return not_found("uvicorn"), {}, None
+    if route in ("/mcp", "/api/mcp", "/messages", "/sse"):
+        # The route exists but not for this method: FastAPI says so with a JSON 405 and Allow.
+        return error_page(405, "uvicorn", req.path,
+                          [("Allow", "GET" if route == "/sse" else "POST")]), {}, None
+    return not_found("uvicorn", req.path), {}, None

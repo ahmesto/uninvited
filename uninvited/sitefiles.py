@@ -5,15 +5,34 @@ from __future__ import annotations
 
 import datetime as dt
 from html import escape
+from collections.abc import Iterable
 
-# The mark from the page header and the social card: a red door with a sliver of
-# dark down one side.
+from . import routes
+
+# The sidebar's mark (layout.mark), on a dark tile so it reads on a light tab bar too: a doorway,
+# the door swung inward, the room behind it lit red and the light spilling over the threshold.
+# Same shapes and colours as layout.mark; the spill is cut at the tile's edge.
 FAVICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+    '<defs><linearGradient id="r" x1="0" y1="0" x2="1" y2="0">'
+    '<stop offset="0" stop-color="#f87171"/><stop offset=".45" stop-color="#dc2626"/>'
+    '<stop offset="1" stop-color="#991b1b"/></linearGradient>'
+    '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#dc2626" stop-opacity=".6"/>'
+    '<stop offset="1" stop-color="#dc2626" stop-opacity="0"/></linearGradient>'
+    '<clipPath id="c"><rect width="32" height="32" rx="6"/></clipPath></defs>'
     '<rect width="32" height="32" rx="6" fill="#0b0b0c"/>'
-    '<rect x="6" y="5" width="20" height="22" fill="#dc2626"/>'
-    '<rect x="17" y="5" width="3" height="22" fill="#0b0b0c"/></svg>'
+    '<g clip-path="url(#c)"><g transform="translate(4.6 3.4) scale(1.25)">'
+    '<rect x="8.6" y="2.7" width="8.5" height="15.9" fill="url(#r)"/>'
+    '<path d="M8.6 18.6H17.1L19.6 21H5.2Z" fill="url(#s)"/>'
+    '<path d="M2 18.6V1.7H18V18.6" fill="none" stroke="#f4f4f5" stroke-width="1.9"/>'
+    '<path d="M2.95 2.65L8.6 4.5V16.7L2.95 17.7Z" fill="#18181c"/>'
+    '<path d="M8.6 4.5V16.7" stroke="#fca5a5" stroke-width=".7"/>'
+    '<circle cx="7.4" cy="10.8" r=".6" fill="#8a8a93"/></g></g></svg>'
 )
+# Bumped when the icon changes: browsers keep a site's icon for a long time, so the pages ask for
+# /favicon.svg?v=<this> and a changed icon is fetched again.
+FAVICON_VERSION = "2"
 
 
 def robots_txt(site: str) -> str:
@@ -21,15 +40,29 @@ def robots_txt(site: str) -> str:
     return ("User-agent: *\n"
             "Allow: /\n"
             "Disallow: /api/\n"
+            "Disallow: /case/\n"
             f"Sitemap: https://{site}/sitemap.xml\n")
 
 
-def sitemap_xml(site: str) -> str:
+# Public addresses that are not pages in the route table.
+SITEMAP_EXTRA = ("/feed/index.json",)
+
+
+def sitemap_paths() -> list[str]:
+    """Every built, indexable page without a parameter (routes.py), then the feed index."""
+    pages = [r.path for r in routes.ROUTES if r.built and r.index and "{" not in r.path]
+    return pages + [p for p in SITEMAP_EXTRA if p not in pages]
+
+
+def sitemap_xml(site: str, extra: Iterable[str] = ()) -> str:
+    """The sitemap: sitemap_paths(), then `extra` (detail pages the app knows are indexable), each once.
+    Every path is escaped: a campaign id or slug is checked by routes.url_for, but the XML stays well formed
+    whatever it is given."""
+    paths = list(dict.fromkeys([*sitemap_paths(), *(p for p in extra if isinstance(p, str) and p.startswith("/"))]))
+    urls = "".join(f"  <url><loc>https://{site}{escape(p)}</loc></url>\n" for p in paths)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            f"  <url><loc>https://{site}/</loc></url>\n"
-            f"  <url><loc>https://{site}/week</loc></url>\n"
-            f"  <url><loc>https://{site}/feed/index.json</loc></url>\n"
+            f"{urls}"
             "</urlset>\n")
 
 
@@ -45,36 +78,3 @@ def security_txt(site: str, contact: str | None, now: dt.datetime | None = None)
             f"Expires: {expires}\n"
             "Preferred-Languages: en\n"
             f"Canonical: https://{site}/.well-known/security.txt\n")
-
-
-def not_found_html(site: str, brand: str) -> str:
-    site, brand = escape(site), escape(brand)
-    return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Nothing here &middot; {brand}</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>
-body{{margin:0;background:#0b0b0c;color:#f2f2f0;font:15px/1.6 Arial,Helvetica,sans-serif}}
-main{{max-width:560px;margin:0 auto;padding:12vh 22px}}
-.k{{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#ef4444;font-weight:700}}
-h1{{font-size:30px;line-height:1.2;margin:10px 0 14px}}
-p{{color:#c4c4c8;margin:0 0 22px}}
-nav{{display:flex;flex-wrap:wrap;gap:8px}}
-a{{color:#f2f2f0;text-decoration:none;border:1px solid rgba(255,255,255,.2);padding:9px 14px;font-size:12px;
-  letter-spacing:.8px;text-transform:uppercase}}
-a:hover{{background:#f2f2f0;color:#0b0b0c}}
-small{{display:block;margin-top:34px;color:#86868c;font-size:12px}}
-</style></head><body><main>
-<div class="k">404 &middot; {brand}</div>
-<h1>Nothing at this address.</h1>
-<p>This server is left open on purpose, but this particular door goes nowhere.
-Here is where the real ones are.</p>
-<nav>
-<a href="/#live">Live</a><a href="/#intel">Threat intel</a><a href="/#use">Use it</a><a href="/#build">About</a>
-<a href="/feed/index.json">Feed index</a>
-</nav>
-<small>{site}</small>
-</main></body></html>
-"""

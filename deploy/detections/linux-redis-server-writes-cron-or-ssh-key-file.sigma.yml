@@ -1,0 +1,50 @@
+title: Redis server process writes a cron, SSH key or web script file
+id: d1e7cf24-3017-4867-9f46-7a449f10206c
+status: experimental
+description: >
+  Basis: the Redis decoy (uninvited/redispot.py) accepts the classic way to turn an open Redis into a foothold:
+  point the dump directory at a sensitive folder with CONFIG SET dir and dbfilename, store a value that is a
+  cron line, an SSH public key or a script, and SAVE. It keeps the target path and the payload kind and writes
+  nothing ("Redis Cron Write", "Redis SSH Key Write", "Redis Web Shell Write"). On a real Redis that runs as root,
+  the save does write the file, and the file event is the proof that the attack worked. Written from what the
+  decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.t1053.003
+  - attack.t1098.004
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: file_event
+  product: linux
+detection:
+  redis:
+    Image|endswith:
+      - '/redis-server'
+      - '/redis-stack-server'
+  target_start:
+    TargetFilename|startswith:
+      - '/var/spool/cron/'
+      - '/etc/cron.d/'
+      - '/etc/cron.hourly/'
+      - '/etc/cron.daily/'
+      - '/etc/ld.so.preload'
+  target_end:
+    TargetFilename|endswith:
+      - '/.ssh/authorized_keys'
+      - '/.ssh/authorized_keys2'
+      - '.php'
+      - '.jsp'
+      - '.aspx'
+  condition: redis and (target_start or target_end)
+falsepositives:
+  - A Redis that is deliberately configured to persist into a web or cron folder, which is unusual. Check the configured dump directory before dismissing a hit.
+level: high
+fields:
+  - User
+  - TargetFilename
+  - Image

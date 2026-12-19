@@ -1,0 +1,31 @@
+title: Hidden WinHost staging folder created under ProgramData
+id: 7b21d0c4-5e83-4a19-9f6e-2c4a8d13e905
+status: experimental
+description: >
+  A host seen against a decoy IIS server ran the same one-liner again and again after a NemesIIS
+  request: make C:\ProgramData\WinHost, hide it with attrib +h, write a test file p.tmp, check the
+  file exists, print DIRA_OK and delete it. It is a write-test before a payload is dropped. On a
+  real server a command line that touches this folder is worth a look; if it came from the IIS
+  worker, treat it as a compromise.
+author: Uninvited
+date: 2026-12-11
+tags:
+  - attack.defense-evasion
+  - attack.t1564.001
+  - attack.execution
+  - attack.t1059.003
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  folder:
+    CommandLine|contains: '\ProgramData\WinHost'
+  marker:
+    CommandLine|contains: 'DIRA_OK'
+  worker:
+    ParentImage|endswith: '\w3wp.exe'
+    CommandLine|contains: 'attrib +h'
+  condition: folder or marker or worker
+falsepositives:
+  - A product that really installs into a folder called WinHost; baseline your own estate first.
+level: high

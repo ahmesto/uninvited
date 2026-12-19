@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <title>{{brand}} · a server left open on purpose</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A real server left open on purpose. Watch the internet try the door, live, and pull the threat feed built from what it finds.">
+<meta name="description" content="A real server left open on purpose. See what connects to it, live, and download the threat feed built from that traffic.">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="canonical" href="https://{{site}}/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="{{brand}}: a server left open on purpose">
 <meta name="twitter:title" content="{{brand}}: a server left open on purpose">
-<meta property="og:description" content="{{brand}}: a real server left open on purpose. Watch the internet try the door, live, and pull the threat feed built from what it finds.">
+<meta property="og:description" content="{{brand}}: a real server left open on purpose. See what connects to it, live, and download the threat feed built from that traffic.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://{{site}}">
 <meta property="og:image" content="https://{{site}}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:site_name" content="{{brand}}">
-<meta name="twitter:description" content="{{brand}}: a real server left open on purpose. Watch the internet try the door, live, and pull the threat feed built from what it finds.">
+<meta name="twitter:description" content="{{brand}}: a real server left open on purpose. See what connects to it, live, and download the threat feed built from that traffic.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://{{site}}/og.png">
 <link href="/static/vendor/jetbrains-mono.css" rel="stylesheet">
@@ -52,6 +52,23 @@ a{color:var(--text2);text-decoration:none}
 
 #app{display:flex;flex-direction:column;height:100dvh}
 
+/* ------------------------------- more menu ---------------------------- */
+/* Everything that is not a view lives in one menu, so the bar never collides at a narrow width. */
+.more{position:relative}
+#t-more{height:var(--ctl);padding:0 12px;border:1px solid var(--edge);color:var(--label);font-size:12px;
+  letter-spacing:.6px;text-transform:uppercase;background:none;display:flex;align-items:center;gap:6px}
+#t-more:hover,#t-more[aria-expanded="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+#more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:230px;background:var(--bg);
+  border:1px solid var(--edge);padding:6px;display:flex;flex-direction:column;gap:2px;box-shadow:0 12px 30px #000c}
+#more-menu[hidden]{display:none}
+#more-menu .mi,#more-menu #t-probe,#more-menu #t-sound,#more-menu .cv,#more-menu #whoami{
+  display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:34px;padding:7px 10px;border:none;
+  border-bottom:none;background:none;color:var(--text2);font-size:13px;letter-spacing:0;text-transform:none;
+  text-align:left;white-space:normal;line-height:1.3;justify-content:flex-start}
+#more-menu .mi:hover,#more-menu #t-probe:hover,#more-menu #t-sound:hover,#more-menu .cv:hover,#more-menu #whoami:hover{
+  background:rgba(255,255,255,.07);color:var(--text)}
+#more-menu #t-sound.on{color:var(--text);border:none}
+body:not([data-view="live"]) #t-sound:not(.on){display:flex}
 /* ------------------------------- header ------------------------------- */
 /* One row, one height. Every control is 32px tall and centred on the same
    line, and the left edge is the same 22px gutter the rest of the page uses. */
@@ -96,7 +113,7 @@ a{color:var(--text2);text-decoration:none}
 body:not([data-view="live"]) #t-probe{display:none}
 #t-sound{display:flex;align-items:center;justify-content:center;gap:7px;height:var(--ctl);
   color:var(--label);border:1px solid var(--edge);padding:0 10px;line-height:0;transition:.12s}
-.snd-l{font-size:11px;letter-spacing:.3px;line-height:1;white-space:nowrap}
+.snd-l{font-size:12px;letter-spacing:.3px;line-height:1;white-space:nowrap}
 #t-sound svg{width:15px;height:15px}
 #t-sound:hover{background:var(--text);color:var(--bg);border-color:var(--text)}
 #t-sound.on{color:var(--text);border-color:rgba(255,255,255,.25)}
@@ -105,7 +122,7 @@ body:not([data-view="live"]) #t-probe{display:none}
 #t-sound.on .mute{display:none}
 /* Tabs are the same segmented control as every other switch on the page. */
 #tabs{display:inline-flex;border:1px solid var(--edge);height:var(--ctl);flex:0 0 auto}
-#tabs a{display:flex;align-items:center;font-size:11px;letter-spacing:.8px;text-transform:uppercase;
+#tabs a{display:flex;align-items:center;font-size:12px;letter-spacing:.8px;text-transform:uppercase;
   color:var(--label);padding:0 14px;line-height:1;border-right:1px solid var(--rule);
   white-space:nowrap;transition:background .12s,color .12s}
 #tabs a:last-child{border-right:none}
@@ -121,7 +138,7 @@ body:not([data-view="live"]) #t-probe{display:none}
    number first and the story second. */
 #hero{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px 56px;padding:16px 22px 0;flex:0 0 auto}
 .hero-l{flex:0 1 auto;min-width:0}
-.hero-cap{font-size:11px;letter-spacing:1.5px;color:var(--label);text-transform:uppercase}
+.hero-cap{font-size:12px;letter-spacing:1.5px;color:var(--label);text-transform:uppercase}
 #m-total{font-size:clamp(44px,min(5.3vw,8.4vh),76px);font-weight:700;line-height:.95;
   letter-spacing:-.03em;margin-top:8px}
 .hero-sub{font-size:12.5px;color:var(--label);margin-top:10px;line-height:1.4}
@@ -150,11 +167,11 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .nc.hot{border-top-color:var(--red-t)}
 .nc.act{border-top-color:#f59e0b}
 .nc:hover{background:rgba(255,255,255,.045)}
-.nc-top{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.5px}
+.nc-top{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:.5px}
 .nc-tag{color:var(--label)}.nc.hot .nc-tag{color:var(--red-t)}.nc.act .nc-tag{color:#f59e0b}
 .nc-when{color:var(--dim)}
 .nc-title{display:block;margin-top:7px;font-size:14px;font-weight:700;line-height:1.3;color:var(--text)}
-.nc-meta{display:block;margin-top:4px;font-size:11px;line-height:1.45;color:var(--dim);
+.nc-meta{display:block;margin-top:4px;font-size:12px;line-height:1.45;color:var(--dim);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #look-bulk{display:flex;align-items:baseline;gap:12px;flex:1 1 260px;min-width:0;border-top:2px solid #2a2a2e;
   padding:9px 10px 10px;margin-top:0;font-size:13px;color:var(--text2);text-align:left}
@@ -164,10 +181,10 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .hero-r.one .hero-cap{flex:1 0 100%}
 .hero-r.one #look-cards{flex:1 1 280px;min-width:0}
 .hero-r.one #look-bulk{flex:1 1 260px;margin-top:8px}
-#look-bulk .nc-tag{font-family:var(--mono);font-size:11px;letter-spacing:.5px;flex:0 0 auto}
+#look-bulk .nc-tag{font-family:var(--mono);font-size:12px;letter-spacing:.5px;flex:0 0 auto}
 #look-bulk-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #look-bulk-t b{font-weight:700;color:var(--text)}
-.tg{font-family:var(--sans);font-size:10.5px;color:var(--label);padding:0 10px;height:24px;
+.tg{font-family:var(--sans);font-size:11.5px;color:var(--label);padding:0 10px;height:24px;
   line-height:24px;border-right:1px solid var(--rule);transition:background .12s,color .12s}
 .brief-range{display:inline-flex;border:1px solid var(--edge);flex:0 0 auto}
 .tg:last-child{border-right:none}
@@ -184,7 +201,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 #p-feed{grid-column:1}
 #p-map{grid-column:2}
 #p-side{grid-column:3}
-.page .ptitle{font-size:10.5px;font-weight:400;letter-spacing:1px;color:var(--label);text-transform:uppercase}
+.page .ptitle{font-size:11.5px;font-weight:400;letter-spacing:1px;color:var(--label);text-transform:uppercase}
 .sidetabs{display:flex;border-bottom:1px solid var(--rule);padding:0 8px;flex:0 0 auto}
 .stab{background:none;padding:14px 12px 11px;font-size:13px;color:var(--label);
   border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -200,16 +217,16 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .ptitle{font-size:13px;font-weight:700;color:var(--text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Static readout. */
-.pnote{font-size:10.5px;color:var(--label);white-space:nowrap;flex:0 0 auto}
+.pnote{font-size:11.5px;color:var(--label);white-space:nowrap;flex:0 0 auto}
 /* Anything clickable gets a box and a glyph. Same text size as the labels it
    sits beside, so the border is what distinguishes it rather than shouting. */
 .pact{
-  font-family:var(--sans);font-size:10.5px;color:var(--text2);white-space:nowrap;flex:0 0 auto;
+  font-family:var(--sans);font-size:11.5px;color:var(--text2);white-space:nowrap;flex:0 0 auto;
   border:1px solid var(--edge);padding:3px 8px;line-height:1;display:inline-flex;
   align-items:center;gap:6px;transition:background .12s,color .12s,border-color .12s;
 }
 .pact:hover{background:var(--text);color:var(--bg);border-color:var(--text)}
-.pact::after{content:attr(data-glyph);color:var(--label);font-size:11px}
+.pact::after{content:attr(data-glyph);color:var(--label);font-size:12px}
 .pact:hover::after{color:var(--bg)}
 .pbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px;
   scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
@@ -226,7 +243,8 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .evt.fresh{animation:arrive 1.1s ease-out}
 @keyframes arrive{from{background:rgba(255,255,255,.07)}to{background:transparent}}
 .evt.sev-high.fresh{animation:none}
-.e-l1{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--dim)}
+.e-x{margin-left:6px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.e-l1{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--dim)}
 .e-proto{color:var(--ec)}
 .e-place{color:var(--text2);font-family:var(--sans);font-size:12px}
 .e-l2{display:flex;align-items:center;gap:10px;margin-top:3px;min-width:0}
@@ -234,15 +252,15 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .evt.sev-mid .e-title{color:var(--text2)}
 .evt.sev-high .e-title{color:var(--text);font-size:13px}
-.e-tag{flex:0 0 auto;font-size:11px;color:var(--dim);white-space:nowrap}
+.e-tag{flex:0 0 auto;font-size:12px;color:var(--dim);white-space:nowrap}
 .e-sub{display:block;margin-top:4px;font-size:12.5px;color:var(--red-t)}
 .flag{width:15px;height:11px;object-fit:cover;vertical-align:-1px;margin-right:7px;
   filter:saturate(.72) brightness(.92);border:1px solid rgba(255,255,255,.09)}
 .off-ip .flag{margin-right:6px}
-.e-ip{display:block;font-size:11px;color:var(--text2)}
-.e-isp{margin-left:auto;flex:0 1 40%;text-align:right;display:block;font-size:10.5px;color:var(--dim);
+.e-ip{display:block;font-size:12px;color:var(--text2)}
+.e-isp{margin-left:auto;flex:0 1 40%;text-align:right;display:block;font-size:11.5px;color:var(--dim);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tagr{font-size:10px;color:var(--label);border:1px solid var(--rule);padding:0 4px;margin-left:6px}
+.tagr{font-size:11.5px;color:var(--label);border:1px solid var(--rule);padding:0 4px;margin-left:6px}
 
 /* -------------------------------- map --------------------------------- */
 #p-map .pbody{padding:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
@@ -254,25 +272,25 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
    chart with one spike. */
 #strip{flex:0 0 auto;padding:6px 22px 6px;border-bottom:1px solid var(--rule)}
 #chart{display:block;width:100%;height:30px}
-.strip-lab{position:relative;height:15px;margin-top:5px;font-size:11px;color:var(--dim);white-space:nowrap}
+.strip-lab{position:relative;height:15px;margin-top:5px;font-size:12px;color:var(--dim);white-space:nowrap}
 .strip-lab span{position:absolute}
 #chart-peak{color:var(--red-t);transform:translateX(-50%)}
 .onh{padding:9px 0;border-bottom:1px solid var(--rule-soft)}
 .onh:last-child{border-bottom:none}
 .onh-top{display:flex;align-items:center;gap:10px}
-.onh-iso{font-size:11px;color:var(--dim);width:22px}
+.onh-iso{font-size:12px;color:var(--dim);width:22px}
 .onh-ip{font-size:12.5px;color:var(--text)}
-.onh-new{font-size:11px;color:var(--text2)}
+.onh-new{font-size:12px;color:var(--text2)}
 .onh-bar{margin-left:auto;width:72px;height:2px;background:rgba(255,255,255,.1)}
 .onh-bar i{display:block;height:100%}
 .onh-n{font-size:12.5px;width:26px;text-align:right}
-.onh-tags{margin:3px 0 0 32px;font-size:11px;color:var(--dim)}
+.onh-tags{margin:3px 0 0 32px;font-size:12px;color:var(--dim)}
 .tally{display:flex;flex-wrap:wrap;gap:4px 18px;padding:9px 18px 0;flex:0 0 auto}
 .tally button{font-size:12.5px;color:var(--label);padding:0}
 .tally button:hover{color:var(--text)}
 .tally button.on{color:var(--text);text-decoration:underline;text-underline-offset:4px}
 .tally b{font-family:var(--mono);font-weight:400;color:var(--text)}
-.tally-note{padding:6px 18px 12px;font-size:11px;color:var(--dim);flex:0 0 auto}
+.tally-note{padding:6px 18px 12px;font-size:12px;color:var(--dim);flex:0 0 auto}
 .svc-bar{display:flex;gap:2px;height:10px}
 .svc-bar i{display:block;min-width:3px}
 .svc-leg{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px;font-size:12.5px;color:var(--label)}
@@ -281,25 +299,25 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .svc-sent{margin-top:14px;font-size:12.5px;line-height:1.6;color:var(--label);max-width:720px}
 .ev-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
 .ev-big{font-family:var(--mono);font-size:44px;font-weight:700;line-height:1;text-align:right}
-.ev-big small{display:block;margin-top:4px;font-family:var(--sans);font-size:11px;font-weight:400;color:var(--dim)}
+.ev-big small{display:block;margin-top:4px;font-family:var(--sans);font-size:12px;font-weight:400;color:var(--dim)}
 .ev-verdict{font-size:15px;line-height:1.6;color:var(--text);margin:18px 0 0}
 .ev-pills{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:12px}
-.ev-pills span{font-family:var(--mono);font-size:11px;color:var(--text2);border:1px solid rgba(255,255,255,.2);padding:2px 7px}
+.ev-pills span{font-family:var(--mono);font-size:12px;color:var(--text2);border:1px solid rgba(255,255,255,.2);padding:2px 7px}
 .ev-pills span.hot{color:var(--red-t);border-color:rgba(239,68,68,.4)}
 .ev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
 .ev-grid div{padding:10px 0;border-bottom:1px solid var(--rule-soft);font-size:12.5px;color:var(--text2)}
-.ev-grid small{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
-.kc{flex:0 0 auto;padding:4px 8px;font-size:11px;color:var(--label)}
+.ev-grid small{display:block;font-size:12px;color:var(--dim);margin-bottom:3px}
+.kc{flex:0 0 auto;padding:4px 8px;font-size:12px;color:var(--label)}
 .kc:hover{color:var(--text)}
 .kc.on{background:rgba(255,255,255,.1);color:var(--text)}
 
 /* ------------------------------ campaign ------------------------------ */
 .camp{padding:11px 18px;border-bottom:1px solid var(--rule-soft)}
 .camp-top{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--text)}
-.camp-top span:last-child{font-size:11px;color:var(--label)}
+.camp-top span:last-child{font-size:12px;color:var(--label)}
 .camp-phrase{margin-top:5px;font-size:12.5px;line-height:1.45;color:var(--text2)}
-.camp-creds{margin-top:5px;font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pfoot{flex:0 0 auto;padding:10px 18px;border-top:1px solid var(--rule-soft);font-size:11px;line-height:1.5;color:var(--dim)}
+.camp-creds{margin-top:5px;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfoot{flex:0 0 auto;padding:10px 18px;border-top:1px solid var(--rule-soft);font-size:12px;line-height:1.5;color:var(--dim)}
 .pfoot a{color:var(--text);border-bottom:1px solid rgba(255,255,255,.3)}
 .camp-id{font-size:12px;color:var(--red-t);font-weight:700;margin-bottom:4px}
 .camp-line{font-size:12.5px;color:var(--text2);line-height:1.6;margin-bottom:8px}
@@ -313,7 +331,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .off-ip{font-size:12px;white-space:nowrap}
 .off-n{font-size:12px;color:var(--red-t);flex:0 0 auto}
 .off-n.calm{color:var(--label)}
-.off-meta{font-size:10.5px;color:var(--dim);margin-top:1px;overflow:hidden;
+.off-meta{font-size:11.5px;color:var(--dim);margin-top:1px;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}
 
 /* ----------------------------- credentials ---------------------------- */
@@ -326,7 +344,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 
 /* ------------------------------- footer ------------------------------- */
 #foot{display:flex;justify-content:space-between;gap:12px;padding:8px 22px;
-  border-top:1px solid var(--rule);font-size:10.5px;color:var(--dim);flex:0 0 auto}
+  border-top:1px solid var(--rule);font-size:11.5px;color:var(--dim);flex:0 0 auto}
 
 /* ------------------------------- gutters ------------------------------ */
 .gutter{position:absolute;z-index:20}
@@ -339,14 +357,14 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
   display:flex;align-items:flex-start;justify-content:center;padding:56px 20px 30px;overflow-y:auto}
 #probe[hidden],#listview[hidden]{display:none}
 .lcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 26px}
-.lcol h5{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);
+.lcol h5{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);
   margin:0 0 6px;font-weight:400}
 .lcol{margin-bottom:18px}
 .lrow{display:flex;justify-content:space-between;gap:12px;padding:4px 0;
   border-bottom:1px solid rgba(255,255,255,.05);font-family:var(--mono);font-size:12px}
 .lrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lrow span:last-child{color:var(--label);flex:0 0 auto}
-.lrow em{font-style:normal;color:var(--dim);font-family:var(--sans);font-size:10.5px;
+.lrow em{font-style:normal;color:var(--dim);font-family:var(--sans);font-size:11.5px;
   margin-left:6px}
 .lfoot{margin-top:6px;padding-top:12px;border-top:1px solid var(--rule-soft);
   font-size:11.5px;color:var(--dim);line-height:1.7}
@@ -355,12 +373,12 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
   padding:13px 20px;border-bottom:1px solid var(--rule);font-size:12px;font-weight:700;
   letter-spacing:1px;text-transform:uppercase}
-.sheet-head button{font-size:11px;color:var(--muted)}
+.sheet-head button{font-size:12px;color:var(--muted)}
 .sheet-head button:hover{color:var(--text)}
 .sheet-body{padding:16px 20px 22px}
 .sheet-body p{font-size:12.5px;line-height:1.75;color:var(--text2);margin:0 0 11px}
 .sheet-body p.lead{font-size:14px;color:var(--text);line-height:1.7}
-.sheet-body h4{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);
+.sheet-body h4{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);
   margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--rule-soft)}
 .sheet-body ul{margin:0 0 12px;padding-left:16px}
 .sheet-body li{font-size:12.5px;line-height:1.75;color:var(--text2);margin-bottom:7px}
@@ -381,12 +399,12 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .pp:last-child{border-bottom:none}
 .pp-num{width:52px;flex:0 0 auto}
 .pp-name{flex:1;color:var(--dim);font-family:var(--sans)}
-.pp-state{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
+.pp-state{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
 .pp-state.open{color:var(--red-t)}
 .pp-state.shut{color:var(--label)}
 .probe-msg{font-size:12.5px;color:var(--text2);line-height:1.65;margin:0 0 12px}
 .probe-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule-soft);
-  font-size:11px;color:var(--dim);line-height:1.6}
+  font-size:12px;color:var(--dim);line-height:1.6}
 
 /* -------------------------------- views ------------------------------- */
 /* Live is the one-screen front door. Threat intel, Use it and About are plain scrolling
@@ -398,7 +416,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
    view shares one edge. */
 .wrap{width:100%;max-width:2400px;margin:0 auto;padding:26px 22px 44px}
 .wrap.narrow{max-width:820px}
-.pg-k{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);margin:0 0 12px}
+.pg-k{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);margin:0 0 12px}
 .pg-h{font-size:30px;line-height:1.2;font-weight:700;margin:0 0 12px;max-width:820px;
   letter-spacing:-.2px}
 .pg-lead{font-size:15.5px;line-height:1.6;color:var(--text2);margin:0 0 18px;max-width:780px}
@@ -420,19 +438,19 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
   border-bottom:2px solid transparent;color:var(--label)}
 .subtabs.intel a:hover{background:none;color:var(--text)}
 .subtabs.intel a.on{color:var(--text);font-weight:700;border-bottom-color:var(--text);background:none}
-.subtabs .sn{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap}
+.subtabs .sn{margin-left:auto;font-size:12px;color:var(--dim);white-space:nowrap}
 @media (max-width:1100px){.subtabs .sn{display:none}}
 #v-intel .pg-h{font-size:34px;letter-spacing:-.5px;max-width:900px}
 #v-intel .pg-lead{font-size:15px;color:var(--text2);margin-bottom:28px}
 .ovrow{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;margin:28px 0 22px}
 .hm{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:2px;align-items:center}
-.hm .hl{font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.hm .hl{font-size:11.5px;color:var(--dim);font-family:var(--mono)}
 .hm .hc2{height:16px;background:rgba(255,255,255,.04)}
-.hm .hh{font-size:10px;color:var(--dim);text-align:center;font-family:var(--mono)}
+.hm .hh{font-size:11.5px;color:var(--dim);text-align:center;font-family:var(--mono)}
 .hm-note{margin-top:10px;font-size:11.5px;line-height:1.55;color:var(--label)}
 .em3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule)}
 .em3 > div{background:var(--bg);padding:12px 18px 14px;min-width:0}
-.em3 h5{margin:0 0 8px;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);font-weight:400}
+.em3 h5{margin:0 0 8px;font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);font-weight:400}
 .emrow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule-soft);font-size:12px}
 .emrow .d:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .emrow .d:last-child{color:var(--label);flex:0 0 auto}
@@ -442,16 +460,182 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .pwgrid span{display:block;margin-top:4px;font-size:11.5px;line-height:1.5;color:var(--label)}
 .pwlen{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:6px}
 .pwlen i{flex:1;background:var(--text2);min-height:1px}
-.pwlen-x{display:flex;gap:3px;margin-top:4px;font-size:10px;color:var(--dim);font-family:var(--mono)}
+.pwlen-x{display:flex;gap:3px;margin-top:4px;font-size:11.5px;color:var(--dim);font-family:var(--mono)}
 .pwlen-x span{flex:1;text-align:center}
+/* The NemesIIS strip on Live: always there while the spotlight is on. Calm and scanning until the first
+   attempt, then red and pulsing with the count. Motion stops for people who ask for less of it. */
+.spotban{--c:#38bdf8;position:relative;display:flex;align-items:center;gap:16px;margin:0 0 14px;padding:10px 16px;
+  border:1px solid var(--rule);border-left:3px solid var(--c);overflow:hidden;color:var(--text);text-decoration:none;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 10%,transparent),transparent 55%)}
+.spotban:hover{border-color:var(--c)}
+.spotban.hit{--c:var(--red);animation:spotglow 2.4s ease-in-out infinite}
+.spotban::after{content:"";position:absolute;top:0;bottom:0;width:90px;left:-90px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--c) 22%,transparent),transparent);
+  animation:spotscan 5.5s linear infinite}
+.sb-radar{position:relative;flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--c);
+  background:radial-gradient(circle,var(--c) 0 2px,transparent 3px),
+             repeating-radial-gradient(circle,transparent 0 5px,color-mix(in srgb,var(--c) 35%,transparent) 5px 6px);overflow:hidden}
+.sb-radar::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,color-mix(in srgb,var(--c) 70%,transparent),transparent 28%);animation:spotspin 2.8s linear infinite}
+.spotban.hit .sb-radar::before{animation-duration:1.1s}
+.sb-tag{flex:none;font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--c)}
+.sb-main{flex:1;min-width:0;font-size:13px;line-height:1.35}
+.sb-main b{font-weight:700;letter-spacing:.01em}
+.sb-main span{display:block;color:var(--dim);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-n{flex:none;text-align:right;font-family:var(--mono);line-height:1}
+.sb-n b{display:block;font-size:24px;font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
+.sb-n span{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.sb-bars{flex:none;display:flex;align-items:flex-end;gap:2px;height:26px;width:96px}
+.sb-bars i{flex:1;min-height:2px;background:color-mix(in srgb,var(--c) 28%,transparent)}
+.sb-bars i.on{background:var(--c)}
+.sb-go{flex:none;color:var(--c);font-size:15px}
+@keyframes spotspin{to{transform:rotate(360deg)}}
+@keyframes spotscan{to{transform:translateX(calc(100vw + 180px))}}
+@keyframes spotglow{50%{box-shadow:inset 0 0 22px color-mix(in srgb,var(--c) 22%,transparent)}}
+@media (prefers-reduced-motion:reduce){.spotban,.spotban::after,.sb-radar::before{animation:none}}
+.pcwin{position:fixed;right:14px;bottom:14px;width:370px;max-width:calc(100vw - 28px);z-index:40;box-shadow:0 10px 30px #000a;border:1px solid #2b3340;border-radius:10px;background:#0b0f14;color:#cfd8e3;overflow:hidden;font-family:ui-monospace,Consolas,Menlo,monospace}
+.pcwin[hidden]{display:none}
+.pc-bar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#161c25;border-bottom:1px solid #2b3340;font-size:12px}
+.pc-dots{display:flex;gap:5px}.pc-dots i{width:9px;height:9px;border-radius:50%;background:#3a4452}
+.pc-title{flex:1;color:#9aa7b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-state{padding:2px 9px;border-radius:99px;background:#232b36;color:#8b97a8;font-size:12px;letter-spacing:.04em}
+.pcwin.live{border-color:#7a2630;box-shadow:0 0 0 1px #7a263055,0 0 22px #c2303a22}
+.pcwin.live .pc-state{background:#c2303a;color:#fff;animation:pcblink 1.4s infinite}
+@keyframes pcblink{50%{opacity:.55}}
+.hero-why{margin:10px 0 0;max-width:520px;color:#aab6c6;font-size:13.5px;line-height:1.45}
+.funnel{margin:10px 0 0;max-width:520px;display:grid;gap:3px}
+.hero-stats{display:none!important}
+.fn-row{display:grid;grid-template-columns:196px 1fr 66px;gap:10px;align-items:center;font-size:12px;line-height:1.25;color:#aab6c6}
+.fn-row .pnote{grid-column:1/-1;font-size:11.5px}
+.fn-bar{height:7px;border-radius:4px;background:#1a212b;overflow:hidden}
+.fn-bar i{display:block;height:100%;min-width:3px;background:#5a6b82;border-radius:4px}
+.fn-row.x i{background:#e0575f}.fn-row.s i{background:#ffb84d}
+.fn-n{text-align:right;color:#e8eef6;font-variant-numeric:tabular-nums}
+#m-acc-w,#m-acc-sep{display:none!important}
+/* Briefing layout: three plain cards, a quiet line, then the feed on the left and the globe over the hosts on the right. */
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px;max-width:660px}
+.c3{border:1px solid var(--edge);padding:10px 12px 9px;background:var(--bg);min-width:0}
+.c3 .n{display:block;font-size:clamp(26px,3vw,38px);font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.c3 .l{display:block;font-size:12.5px;color:var(--text2);margin-top:7px;line-height:1.3}
+.c3 .h{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.c3.x .n{color:var(--red-t)}.c3.s .n{color:#ffb84d}
+.hero-why{margin-top:10px;font-size:13px;max-width:660px}
+.hero-sub{margin-top:6px}
+#m-total{font-size:inherit!important;font-weight:700;letter-spacing:0!important;margin:0!important;line-height:inherit!important;color:var(--text)}
+@media (min-width:1251px) and (min-height:661px){
+  #grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  #p-feed{grid-column:1;grid-row:1 / span 2}
+  #p-map{grid-column:2;grid-row:1}
+  #p-side{grid-column:2;grid-row:2}
+}
+@media (max-width:720px){.cards3{grid-template-columns:1fr 1fr 1fr;gap:6px}.c3{padding:8px}.c3 .l{font-size:11.5px}}
+.pc-bar{cursor:pointer;user-select:none}
+.pc-bar::after{content:"\2013";color:#8b97a8;padding:0 2px}
+.pcwin.min .pc-bar::after{content:"+"}
+.pcwin.min .pc-body,.pcwin.min .pc-foot{display:none}
+.pc-body{height:170px;overflow-y:auto;padding:10px 14px;font-size:12.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.pcwin:not(.live) .pc-body{opacity:.72}
+.pc-body .pc-cmd{color:#e8eef6}.pc-body .pc-pr{color:#6ec1ff}
+.pc-body .pc-out{color:#9fb0c3;margin-bottom:6px}
+.pc-body .pc-honey{color:#ffb84d}
+.pc-body .pc-reuse{color:#ffb84d;font-size:11px;margin-left:8px;border:1px solid #ffb84d66;border-radius:3px;padding:0 4px}
+.pc-body .pc-sub{color:#8a97a8;font-size:11.5px;padding-left:14px}
+.evrow .w .ev-reuse{color:#b7791f;font-size:11px;margin-left:6px;white-space:nowrap}
+.evrow .w .ev-sub2{display:block;color:var(--dim);font-size:11.5px}
+.pc-body .pc-note{color:#6f7d90;font-style:italic}
+.pc-caret::after{content:"\2588";color:#cfd8e3;animation:pcblink 1s steps(2) infinite}
+.pc-foot{padding:6px 14px;border-top:1px solid #2b3340;color:#6f7d90;font-size:12px}
+@media (max-width:720px){.pc-body{height:130px;font-size:11.5px}.pcwin{right:8px;bottom:8px;max-width:calc(100vw - 16px)}}
+@media (prefers-reduced-motion:reduce){.pcwin.live .pc-state,.pc-caret::after{animation:none}}
+@media (max-width:720px){.spotban{gap:10px;padding:9px 12px}.sb-bars,.sb-tag{display:none}.sb-n b{font-size:20px}}
+/* The card on Threat Intel. Same colours and motion as the strip on Live: blue and scanning while it waits,
+   red and glowing once something has landed. */
+.spot{--c:#38bdf8;position:relative;margin:0 0 18px;border:1px solid var(--rule);border-left:3px solid var(--c);overflow:hidden;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,var(--bg)),var(--bg) 46%)}
+.spot.hit{--c:var(--red);animation:spotglow 2.4s ease-in-out infinite}
+.spot::after{content:"";position:absolute;top:0;left:-160px;width:160px;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--c),transparent);animation:spotscan 6s linear infinite}
+.spot[hidden],.spotban[hidden]{display:none}
+.spot-head{display:flex;align-items:center;gap:18px;padding:16px 20px 12px;flex-wrap:wrap}
+.sb-radar.big{width:48px;height:48px}
+.spot-title{flex:1;min-width:200px}
+.spot-title .sb-tag{display:block;margin-bottom:3px}
+.spot-title h3{margin:0;font-size:26px;line-height:1.1;font-weight:700;letter-spacing:.01em}
+.spot-title h3 small{margin-left:10px;font:400 12px var(--mono);color:var(--dim);letter-spacing:.04em}
+.spot-pill{display:inline-flex;align-items:center;gap:8px;padding:4px 11px;border:1px solid var(--c);color:var(--c);
+  font:700 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;background:color-mix(in srgb,var(--c) 10%,transparent)}
+.spot-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);animation:spotblink 1.4s ease-in-out infinite}
+.spot-clock{text-align:right;font-family:var(--mono);line-height:1.35}
+.spot-clock b{display:block;font-size:20px;color:var(--c);font-variant-numeric:tabular-nums}
+.spot-clock span{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.spot-b{padding:4px 20px 16px}
+.spot-sum{margin:0 0 14px;font-size:13px;line-height:1.55;color:var(--text2);max-width:78ch}
+.spot-nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.spot-nums > div{background:color-mix(in srgb,var(--bg) 90%,transparent);padding:10px 14px}
+.spot-nums b{display:block;font-size:22px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.spot-nums b.c{color:var(--c)}
+.spot-nums b.sm{font-size:15px;line-height:30px;white-space:nowrap}
+.spot-nums span{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--label)}
+.spot-wait{margin:14px 0 4px;font-size:12.5px;color:var(--text2)}
+.spot-h4{margin:18px 0 8px;font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);font-weight:400;
+  display:flex;justify-content:space-between;gap:10px}
+.spot-h4 em{font-style:normal;text-transform:none;letter-spacing:0;color:var(--dim)}
+.spot-chart{display:flex;align-items:flex-end;gap:2px;height:54px}
+.spot-chart i{flex:1;background:var(--c);min-height:1px;opacity:.9}
+.spot-chart i.z{background:var(--rule);opacity:1}
+.spot-chart.pr{height:34px}
+.spot-chart.pr i{background:#38bdf8;opacity:.55}
+.spot-chart.pr i.z{background:var(--rule);opacity:1}
+.spot-chartx{display:flex;justify-content:space-between;margin-top:4px;font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+.spot-feed{border:1px solid var(--rule)}
+.sf-row{display:grid;grid-template-columns:92px minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.6fr);gap:12px;align-items:center;
+  padding:8px 12px;font-size:12px;border-top:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 90%,transparent)}
+.sf-row:first-child{border-top:0}
+.sf-row.new{animation:sfnew 2.6s ease-out}
+.sf-row .t{font-family:var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
+.sf-row a{color:var(--text);border-bottom:1px solid rgba(255,255,255,.25)}
+.sf-row .n{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sf-row .chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{padding:1px 7px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);color:var(--c);font:11px var(--mono)}
+.chip.i{border-color:var(--rule);color:var(--text2)}
+.chip.x{background:color-mix(in srgb,var(--c) 18%,transparent);font-weight:700}
+.chip.cmd{border-color:var(--rule);color:var(--text);background:rgba(255,255,255,.05);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sf-row.cm{grid-template-columns:70px minmax(0,1fr) auto}
+.newc{color:var(--red,#ff5a4d);font-weight:600}
+.sf-row.ac{grid-template-columns:70px minmax(0,1fr) auto}
+.sf-row.cm code{font:12px var(--mono);color:var(--text);overflow-wrap:anywhere}
+.sf-none{padding:14px;font-size:12.5px;color:var(--text2);background:color-mix(in srgb,var(--bg) 90%,transparent)}
+.spot-anat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.spot-anat > div{background:color-mix(in srgb,var(--bg) 90%,transparent);padding:10px 14px;opacity:.62}
+.spot-anat > div.on{opacity:1;box-shadow:inset 2px 0 0 var(--c)}
+.spot-anat b{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.spot-anat b em{font:700 12px var(--mono);font-style:normal;color:var(--dim)}
+.spot-anat > div.on b em{color:var(--c)}
+.spot-anat p{margin:5px 0 0;font-size:11.5px;line-height:1.5;color:var(--text2)}
+.spot-def{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.spot-def > div{background:color-mix(in srgb,var(--bg) 90%,transparent);padding:12px 14px}
+.spot-def h5{margin:0 0 7px;font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);font-weight:400}
+.spot-def ul{margin:0;padding-left:16px;font-size:12px;line-height:1.65;color:var(--text2)}
+.spot-def code{font-family:var(--mono);font-size:12px;color:var(--text)}
+@keyframes spotblink{50%{opacity:.25}}
+@keyframes sfnew{0%{background:color-mix(in srgb,var(--c) 30%,transparent)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.spot,.spot::after,.spot-pill::before,.sf-row.new{animation:none}}
+.spot3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);margin-top:14px}
+.spot3 > div{background:var(--bg);padding:12px 14px 12px;min-width:0}
+.spot3 h5{margin:0 0 8px;font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);font-weight:400}
+.spot-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--label)}
+.spot-foot a{color:var(--text2);border-bottom:1px solid rgba(255,255,255,.25);margin-left:10px}
+@media (max-width:900px){.spot-nums{grid-template-columns:1fr 1fr}.spot-nums > div:last-child{grid-column:1/-1}.spot3,.spot-def{grid-template-columns:1fr}.spot-anat{grid-template-columns:1fr 1fr}
+  .sf-row{grid-template-columns:70px 1fr;row-gap:4px}.sf-row .n{display:none}.sf-row .chips{grid-column:1/-1}.spot-clock{text-align:left}}
+@media (max-width:560px){.spot-anat{grid-template-columns:1fr}.spot-title h3{font-size:22px}}
 @media (max-width:900px){.em3,.pwgrid{grid-template-columns:1fr 1fr}.hm .hh:nth-child(odd){visibility:hidden}}
 .ov-top{flex:3 1 620px;min-width:0}
 .ov-urls{flex:2 1 420px;min-width:0}
 .hc{display:grid;grid-template-columns:150px 96px minmax(0,1fr) 70px;gap:14px;align-items:center;
   padding:11px 20px;border-top:1px solid var(--rule-soft);font-size:12.5px;color:var(--text)}
-.hc.head{border-top:none;padding:10px 20px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
+.hc.head{border-top:none;padding:10px 20px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
 .hc .ev{text-align:right;color:var(--label)}
-.hc .iso{font-size:11px;color:var(--dim);margin-right:8px}
+.hc .iso{font-size:12px;color:var(--dim);margin-right:8px}
 .hc .what{font-family:var(--sans);color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hc .bar{display:flex;align-items:center;gap:8px}
 .hc .bar i{width:48px;height:3px;background:rgba(255,255,255,.1);display:block}
@@ -492,7 +676,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .tech:last-child{border-bottom:none}
 .tech-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .tech-top span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tech-top .id{color:var(--dim);margin-right:8px;font-size:11px}
+.tech-top .id{color:var(--dim);margin-right:8px;font-size:12px}
 .tech-top b{font-weight:400;color:var(--label)}
 .tech-bar{height:2px;background:var(--rule);margin-top:5px}
 .tech-bar i{display:block;height:100%;background:var(--text2)}
@@ -504,7 +688,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .urow.un .u-url{color:var(--text2)}
 .u-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .u-meta{color:var(--label);font-size:11.5px;white-space:nowrap}
-.cverow em{font-style:normal;color:var(--dim);font-family:var(--sans);font-size:10.5px}
+.cverow em{font-style:normal;color:var(--dim);font-family:var(--sans);font-size:11.5px}
 .beta{font-style:normal;font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;
   color:var(--label);border:1px solid var(--rule);padding:0 4px;margin-left:5px}
 .snips{padding:2px 0 6px;margin-top:14px}
@@ -513,7 +697,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 .snip code{font-family:var(--mono);font-size:11.5px;color:var(--text);overflow-x:auto;
   white-space:nowrap;min-width:0}
 .fine{font-size:11.5px;line-height:1.7;color:var(--dim);margin:0}
-.fine code{font-family:var(--mono);font-size:11px;color:var(--text2)}
+.fine code{font-family:var(--mono);font-size:12px;color:var(--text2)}
 .fine a{color:var(--text2);border-bottom:1px solid rgba(255,255,255,.25)}
 
 /* ------------------------- controls and evidence ---------------------- */
@@ -541,7 +725,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
 /* Timeline: one bar per listed host over a shared time axis. The grid lines are one layer
    laid over the track column, so every row shares them without carrying its own. */
 .tl-board{position:relative;--tl-who:170px;--tl-sc:56px;--tl-gap:14px;--tl-pad:20px}
-.tl-legend{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 20px 11px;font-size:11px;color:var(--label);
+.tl-legend{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 20px 11px;font-size:12px;color:var(--label);
   border-bottom:1px solid var(--rule-soft)}
 .tl-legend span{display:inline-flex;align-items:center;gap:7px}
 .tl-k{display:inline-block;width:14px;height:6px;background:var(--text2)}
@@ -553,7 +737,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
   padding:0 var(--tl-pad);height:26px;border-top:1px solid var(--rule-soft);font-size:12px;color:var(--text)}
 .tl-row.clk:hover{background:rgba(255,255,255,.04)}
 .tl-row .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tl-row .iso{font-size:11px;color:var(--dim);margin-right:8px}
+.tl-row .iso{font-size:12px;color:var(--dim);margin-right:8px}
 .tl-sc{text-align:right}
 .tl-track{position:relative;display:block;align-self:stretch}
 .tl-bar{position:absolute;top:9px;height:8px;background:var(--text2);color:var(--text2);min-width:2px}
@@ -562,7 +746,7 @@ body:not([data-view="live"]) #t-sound:not(.on){display:none}
   border-bottom:4px solid transparent;border-right:6px solid currentColor}
 .tl-axis{height:28px;border-top:none}
 .tl-axis .tl-tick{position:absolute;top:0;bottom:0}
-.tl-axis .tl-tick span{position:absolute;top:8px;left:6px;font-family:var(--mono);font-size:10px;letter-spacing:.3px;
+.tl-axis .tl-tick span{position:absolute;top:8px;left:6px;font-family:var(--mono);font-size:11.5px;letter-spacing:.3px;
   color:var(--dim);white-space:nowrap}
 .tl-axis .tl-tick span.r{left:auto;right:6px}
 .tl-pins{height:22px}
@@ -609,11 +793,11 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
 @keyframes slidein{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
 .drawer-body{flex:1;overflow-y:auto;padding:16px 20px 30px;scrollbar-width:thin;
   scrollbar-color:rgba(255,255,255,.12) transparent}
-.drawer-body h4{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);
+.drawer-body h4{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);
   margin:24px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--rule-soft);font-weight:400}
 .ev-ip{font-size:21px;font-weight:700;line-height:1.2;word-break:break-all}
 .ev-sub{font-size:12px;color:var(--label);margin-top:5px;line-height:1.55}
-.pill{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;padding:4px 9px;
+.pill{font-size:11.5px;letter-spacing:.8px;text-transform:uppercase;padding:4px 9px;
   border:1px solid var(--edge);color:var(--label);line-height:1}
 .pill.yes{color:var(--text);border-color:rgba(239,68,68,.6);background:rgba(220,38,38,.14)}
 .ev-tags{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0 0}
@@ -645,9 +829,9 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
 .camp-block .ev-tags{margin-top:8px}
 .cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:22px}
 .blk-f{display:flex;justify-content:space-between;gap:12px;padding:9px 18px;
-  border-top:1px solid var(--rule-soft);font-size:11px;color:var(--dim)}
+  border-top:1px solid var(--rule-soft);font-size:12px;color:var(--dim)}
 .blk-f a{color:var(--text2);border-bottom:1px solid rgba(255,255,255,.25)}
-.sec-k{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);
+.sec-k{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--label);
   margin:28px 0 10px;padding-bottom:7px;border-bottom:1px solid var(--rule-soft)}
 /* Copy-paste text must look like what lands on the clipboard: no >= ligature. */
 .code,.snip code,.fine code{font-variant-ligatures:none}
@@ -666,8 +850,8 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
 .lnk{background:none;border-top:none;border-left:none;border-right:none;padding:0}
 .fl a:hover,.lnk:hover{border-bottom-color:var(--text)}
 .fine.pad{margin:12px 0 0}
-.snipl{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
-.wg{font-family:var(--sans);font-size:10.5px;color:var(--label);padding:3px 9px;line-height:1;
+.snipl{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+.wg{font-family:var(--sans);font-size:11.5px;color:var(--label);padding:3px 9px;line-height:1;
   border-right:1px solid var(--rule);transition:background .12s,color .12s}
 .wg:last-child{border-right:none}
 .wg:hover{background:rgba(255,255,255,.06);color:var(--text)}
@@ -688,7 +872,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
 .sec-k::before,.pg-k::before{content:"";display:inline-block;width:6px;height:6px;
   background:var(--red);margin-right:9px;vertical-align:1px}
 /* The tab people should click: a live count, and a dot until they have. */
-.tabn{margin-left:8px;font-family:var(--mono);font-size:10px;letter-spacing:0;color:var(--red-t);
+.tabn{margin-left:8px;font-family:var(--mono);font-size:11.5px;letter-spacing:0;color:var(--red-t);
   border:1px solid rgba(239,68,68,.55);padding:2px 5px;line-height:1;text-transform:none}
 .tabn:empty{display:none}
 #tabs a.on .tabn{color:#b91c1c;border-color:rgba(185,28,28,.55)}
@@ -703,10 +887,10 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
 .bk textarea:focus{outline:none;border-color:var(--red-t)}
 .bk-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .bk-sum{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 12px}
-.vpill{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);
+.vpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);
   border:1px solid var(--vc,var(--edge));padding:3px 9px;line-height:1.2}
 .vpill b{color:var(--vc,var(--text));font-size:13px}
-.vpill.sm{font-size:10.5px;color:var(--vc);padding:2px 7px;text-transform:uppercase;letter-spacing:.5px;justify-content:center}
+.vpill.sm{font-size:11.5px;color:var(--vc);padding:2px 7px;text-transform:uppercase;letter-spacing:.5px;justify-content:center}
 .brow{display:grid;grid-template-columns:190px 132px 96px 1fr;gap:12px;align-items:center;
   padding:7px 0 7px 10px;margin-left:-12px;border-left:2px solid var(--vc,transparent);
   border-bottom:1px solid var(--rule-soft);font-size:12px}
@@ -718,7 +902,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
 #bulk{margin-bottom:22px}
 /* ------------------------------ use it page ---------------------------- */
 .uses{width:100%;border-collapse:collapse}
-.uses th{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:400;
+.uses th{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:400;
   text-align:left;padding:10px 18px;border-bottom:1px solid var(--rule)}
 .uses td{padding:10px 18px;border-bottom:1px solid var(--rule-soft);font-size:12.5px;line-height:1.6;
   color:var(--text2);vertical-align:top}
@@ -742,11 +926,11 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
 .care{border-left:2px solid #f59e0b}
 .acch{display:flex;flex-wrap:wrap;border-left:3px solid #22c55e;margin-bottom:14px}
 .acch-l{flex:2 1 520px;padding:22px 24px 22px 21px;min-width:0}
-.acch-k{font-size:11px;letter-spacing:1.5px;color:var(--label);text-transform:uppercase}
+.acch-k{font-size:12px;letter-spacing:1.5px;color:var(--label);text-transform:uppercase}
 .acch-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 18px;margin-top:14px}
 .acch-row b{font-size:clamp(52px,6vw,76px);line-height:.95;font-weight:700;letter-spacing:-.03em;color:#22c55e}
 .acch-t{font-size:20px;line-height:1.35;max-width:430px;color:var(--text)}
-.acch-n{display:block;font-style:normal;font-size:11px;color:var(--dim);margin-top:10px}
+.acch-n{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:10px}
 .trustl{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 22px;font-size:12.5px;color:var(--label)}
 .trustl b{color:var(--text2);font-weight:700;margin-right:4px}
 .acc-note{margin:0;padding:12px 18px 14px;border-top:1px solid var(--rule-soft)}
@@ -776,7 +960,9 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
   #tabs a{flex:0 0 auto;height:32px;padding:0 11px}
   .bar-r{flex:1 0 100%;gap:8px}
   body:not([data-view="live"]) .bar-r{display:none}
-  #t-probe{flex:1;justify-content:center}
+  .more{width:100%}
+  #t-more{width:100%;justify-content:center}
+  #more-menu{left:0;right:0;min-width:0}
   .bar-r .cv{display:none}
   .phead{flex-wrap:wrap}
   .phead .ptitle{overflow:visible;flex-shrink:0}
@@ -788,7 +974,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
   .pnote{white-space:normal}
   #look-bulk-t{white-space:normal}
   .tg,.page .ptitle,.pnote,.e-isp,.tagr,.off-meta,.lcol h5,.lrow em,.sheet-body h4,.pp-state,.pg-k,.hm .hl,
-  .em3 h5,.pwlen-x,.cverow em,.beta,.drawer-body h4,.pill,.sec-k,.snipl,.wg,.vpill.sm,.uses th,.pact{font-size:11px}
+  .em3 h5,.pwlen-x,.cverow em,.beta,.drawer-body h4,.pill,.sec-k,.snipl,.wg,.vpill.sm,.uses th,.pact{font-size:12px}
   #hero{flex-direction:column;align-items:flex-start;gap:14px;padding:16px}
   .hero-r{width:100%;flex:0 0 auto}
   #look-bulk{flex-wrap:wrap}
@@ -836,7 +1022,319 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
   .gutter{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* ------------------------------ 2026 skin ----------------------------- */
+/* Soft cards on a flat ground, one rhythm (16px gaps, 16px radius), pill switches.
+   Red stays reserved for exploits. The fake PC is docked under the globe. */
+:root{--card:#111114;--cardline:rgba(255,255,255,.07);--r:16px}
+#bar{border-bottom:none;min-height:64px}
+#tabs{height:auto;padding:3px;gap:2px;border:1px solid var(--cardline);border-radius:999px;background:var(--card)}
+#tabs a{height:30px;border-right:none;border-radius:999px;letter-spacing:0;text-transform:none;font-size:13px;padding:0 16px}
+#t-more,#t-probe,#t-sound{border-radius:999px}
+#more-menu{border-radius:14px;background:var(--card)}
+#more-menu .mi,#more-menu #t-probe,#more-menu #t-sound,#more-menu .cv,#more-menu #whoami{border-radius:8px}
+#v-live{overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+#v-live .spotban{margin:4px 22px 0;border-radius:14px;border:1px solid var(--cardline);overflow:hidden}
+#hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px;align-items:stretch;padding:14px 22px 16px}
+.hero-l{max-width:none}
+.hero-cap{font-size:12px;letter-spacing:.8px}
+.cards3{max-width:none;gap:12px}
+.c3,.nc,#look-bulk{background:var(--card);border:1px solid var(--cardline);border-radius:14px}
+.c3{padding:14px 16px}
+.nc{padding:12px 14px;margin-right:0;border-top-width:2px}
+#look-cards{gap:12px;margin-top:10px}
+#look-bulk{margin-top:12px;padding:10px 14px}
+.hero-r{max-width:none}
+#strip{padding:6px 0 0;border:none}
+#v-live .spotban{flex:0 0 auto}
+.hero-l .hero-cap{display:none}
+.hero-l .cards3{margin-top:0}
+.c3{padding:10px 14px}
+.c3 .n{font-size:clamp(24px,2.4vw,32px)}
+.c3 .l{margin-top:5px}
+#look-cards{margin-top:8px}
+.nc{padding:9px 14px}
+.nc-title{margin-top:5px}
+#look-bulk{background:none;border:none;border-radius:0;padding:8px 0 0;margin-top:0;border-top:none;font-size:12.5px}
+.hero-r.one #look-bulk{margin-top:0}
+#grid{gap:16px;background:transparent;padding:0 22px 16px;min-height:520px}
+.panel{background:var(--card);border:1px solid var(--cardline);border-radius:var(--r);overflow:hidden}
+.phead{border-bottom:none;padding:16px 18px 8px;align-items:center}
+.ptitle{font-size:15px;font-weight:600}
+.kc{padding:6px 12px;border-radius:999px}
+.kc.on{background:var(--text);color:var(--bg);font-weight:600}
+.subbar{padding:6px 14px 10px}
+.evt{padding:10px 18px 10px 15px}
+.sidetabs{margin:14px 14px 6px;padding:3px;gap:2px;border:none;border-radius:999px;background:#0b0b0e;width:max-content;max-width:calc(100% - 28px);overflow-x:auto}
+.stab{margin:0;padding:7px 14px;border:none;border-radius:999px;font-size:12.5px}
+.stab.on{background:var(--text);color:var(--bg)}
+.brief-range{border:none;background:#0b0b0e;border-radius:999px;padding:2px;overflow:hidden}
+.tg{border-right:none;border-radius:999px;height:26px;line-height:26px}
+.pact{border-radius:999px}
+.pfoot{border-top:1px solid var(--cardline);padding:11px 18px}
+.off{padding:11px 0}
+.camp{padding:13px 18px}
+#p-mid{grid-column:2;display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+#p-mid #p-map{flex:1.9 1 0}
+#p-map .phead{padding-bottom:0}
+#p-map .tally{padding-top:4px}
+#p-map .tally-note{padding:4px 18px 10px;font-size:11.5px}
+#p-mid .pcwin{position:static;display:flex;flex-direction:column;flex:1 1 0;min-height:190px;width:auto;max-width:none;
+  box-shadow:none;border:1px solid var(--cardline);border-radius:var(--r);background:#0b0b0e}
+#p-mid .pcwin[hidden]{display:none}
+#p-mid .pcwin.live{border-color:rgba(242,85,90,.5);box-shadow:0 0 24px rgba(242,85,90,.12)}
+.pc-bar{cursor:default;background:var(--card);border-bottom:1px solid var(--cardline);padding:11px 18px}
+.pc-bar::after{content:none!important}
+.pcwin.min .pc-body{display:block}.pcwin.min .pc-foot{display:block}
+#p-mid .pc-body{flex:1;height:auto;min-height:0}
+.pc-foot{border-top:1px solid var(--cardline);color:#8b8b94}
+.pc-state{border-radius:999px}
+.pc-title{color:var(--text);font-family:var(--sans);font-weight:600;font-size:13px}
+@media (min-width:1251px) and (min-height:661px){
+  #grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+  #p-feed{grid-column:1;grid-row:1}
+  #p-mid{grid-column:2;grid-row:1}
+  #p-side{grid-column:3;grid-row:1}
+}
+@media (max-width:900px){
+  #hero{grid-template-columns:1fr}
+  #v-live{overflow:visible}
+  #hero{padding:12px 16px}
+  #grid{padding:0 16px 16px;gap:12px;min-height:0}
+  #p-mid{gap:12px}
+  #p-mid #p-map{flex:0 0 auto}
+  #p-mid .pcwin{flex:0 0 auto;min-height:0}
+  #p-mid .pc-body{height:150px;flex:none}
+  #v-live .spotban{margin:4px 16px 0}
+}
+@media (min-width:901px) and (max-height:660px){
+  #p-mid{gap:12px}
+  #p-mid .pcwin{flex:0 0 auto}
+  #p-mid .pc-body{height:170px;flex:none}
+}
+
+/* ----------------------------- 2026 skin, v2 ---------------------------- */
+/* One focal number with its chart under it, the campaign as the single red card,
+   a funnel band instead of boxes, the globe as the centrepiece, the decoy shell
+   docked under the hosts. System type, so nothing extra is downloaded. */
+:root{--sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,Roboto,Helvetica,Arial,sans-serif;
+  --surf:linear-gradient(180deg,#151519 0%,#0e0e11 100%)}
+#app{background:radial-gradient(900px 420px at 50% 62%,rgba(255,69,58,.05),transparent 70%)}
+#bar{padding:0 28px}
+#hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:14px 32px;align-items:stretch;padding:6px 28px 16px}
+.hero-l{display:flex;flex-direction:column;gap:14px;min-width:0;max-width:none}
+.hero-top{display:flex;align-items:flex-end;gap:28px;min-width:0}
+.big-w{flex:0 0 auto}
+.hero-cap{font-size:11px;font-weight:600;letter-spacing:.09em;color:var(--label)}
+.big24.d{font-family:var(--sans);font-size:clamp(52px,5.6vw,80px);font-weight:600;letter-spacing:-.045em;line-height:1;margin-top:6px}
+.big-t{padding-bottom:8px;min-width:0}
+.big-h{font-size:15px;font-weight:500;color:var(--text)}
+.hero-why{margin:4px 0 0;max-width:460px;font-size:13px;line-height:1.45;color:var(--label)}
+#strip{padding:0;border:none}
+.hero-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.hero-right .spotban{margin:0;padding:14px 20px;border-radius:20px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--c) 22%,transparent),#101013 62%)}
+.hero-right .sb-bars{display:none}
+.hero-right #look{margin:0;flex:0 0 auto}
+.nc{flex:0 0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;align-items:baseline;background:none;border:none;
+  border-top:1px solid rgba(255,255,255,.07);border-radius:0;padding:9px 4px;margin:0}
+.nc.hot,.nc.act{border-top-color:rgba(255,255,255,.07)}
+.nc:hover{background:rgba(255,255,255,.035)}
+.nc-top{display:contents}
+.nc-tag{grid-column:1;grid-row:1;font-size:11px;font-weight:600;letter-spacing:.08em}
+.nc-title{grid-column:2;grid-row:1;margin:0;font-size:14px;font-weight:600}
+.nc-when{grid-column:3;grid-row:1}
+.nc-meta{grid-column:2 / 4;grid-row:2;margin:2px 0 0}
+#look-cards{display:flex;flex-direction:column;gap:0;margin-top:6px}
+#look-bulk{padding:8px 4px 0;font-size:12.5px}
+#band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 28px;flex:0 0 auto;
+  border-top:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07)}
+#cards3{display:contents}
+#band .c3{background:none;border:none;border-radius:0;border-left:1px solid rgba(255,255,255,.07);padding:13px 0 13px 24px;
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+#band #cards3 .c3:first-child{border-left:none;padding-left:0}
+#band .c3 .n{font-size:26px;font-weight:600;letter-spacing:-.025em;font-family:var(--sans)}
+#band .c3 .l{margin:0;font-size:13px;color:var(--label)}
+#band .c3 .h{margin:0;font-size:12px;color:var(--dim)}
+.big24 b{font-weight:600}
+.big-h b{font-family:var(--mono);font-weight:500}
+#grid{padding:0 28px 22px;gap:18px;min-height:440px}
+.panel,#p-right .pcwin{background:var(--surf);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 20px 40px -24px #000}
+#p-map{background:radial-gradient(closest-side,rgba(255,69,58,.10),transparent 78%);border-color:transparent;box-shadow:none;position:relative}
+#p-map .phead{position:absolute;left:0;top:0;z-index:2;padding:4px 4px 0;flex-direction:column;align-items:flex-start;gap:3px}
+#p-map .ptitle{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--label);font-weight:600}
+#p-map .tally{position:absolute;left:0;bottom:30px;z-index:2;max-width:46%;padding:10px 14px;gap:4px 14px;border-radius:14px;
+  background:rgba(20,20,24,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07)}
+#p-map .tally-note{position:absolute;right:0;bottom:0;z-index:2;padding:0 2px 6px;text-align:right}
+#p-mid{grid-column:2}
+#p-right{grid-column:3;display:flex;flex-direction:column;gap:18px;min-height:0;min-width:0}
+#p-right #p-side{flex:1 1 0}
+#p-right .pcwin{position:static;display:flex;flex-direction:column;flex:0 0 auto;width:auto;max-width:none;border:1px solid var(--cardline);background:#0b0b0e}
+#p-right .pcwin[hidden]{display:none}
+#p-right .pcwin.live{border-color:rgba(255,69,58,.5);box-shadow:0 0 24px rgba(255,69,58,.12)}
+#p-right .pc-body{height:112px;flex:none;font-size:12px}
+.pc-bar{background:none;border-bottom:none;padding:12px 18px 4px}
+.pc-dots{display:none}
+.evt{border-left:none;position:relative;padding:11px 18px 11px 32px}
+.evt::before{content:"";position:absolute;left:16px;top:20px;width:6px;height:6px;border-radius:50%;background:var(--ec,#6b6b70)}
+.evt.sev-high{background:none}
+.evt.sev-high .e-title{color:#ff6961}
+@media (min-width:1251px) and (min-height:661px){
+  #grid{grid-template-columns:minmax(0,4.2fr) minmax(0,4.8fr) minmax(0,3.4fr)!important;grid-template-rows:minmax(0,1fr)!important}
+  #p-mid{grid-column:2;grid-row:1}
+  #p-right{grid-column:3;grid-row:1}
+}
+@media (max-width:900px){
+  #hero{grid-template-columns:1fr;padding:12px 16px}
+  .hero-top{flex-direction:column;align-items:flex-start;gap:8px}
+  #band{grid-template-columns:1fr;margin:0 16px}
+  #band .c3,#band #cards3 .c3:first-child{border-left:none;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}
+  #band #cards3 .c3:first-child{border-top:none}
+  #p-right{gap:12px}
+  #p-right #p-side{flex:0 0 auto}
+  #p-map .tally{position:static;max-width:none;border-radius:0;border:none;background:none;backdrop-filter:none}
+  #p-map .tally-note{position:static;text-align:left}
+}
+@media (min-width:901px) and (max-height:660px){
+  #p-right{gap:12px}
+  #p-right #p-side{flex:0 0 auto}
+}
+
+/* ----------------------------- 2026 skin, v3 ---------------------------- */
+/* The same system on every other page: soft surfaces, pill sub-navigation,
+   larger reading type, one rhythm. */
+.blk,.spot,.sheet,.diag,.ev-reportbox,.note{border-radius:20px}
+.blk,.sheet{background:var(--surf);border:1px solid var(--cardline);overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.spot{border:1px solid color-mix(in srgb,var(--c) 40%,transparent);overflow:hidden;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--c) 13%,transparent),#101013 60%)}
+.spot-nums,.spot-anat,.spot-def,.spot3,.spot-feed,.st-stats,.em3,.pwgrid,.fmts,.diag{border-radius:16px;overflow:hidden}
+.note{border-left:none;background:rgba(255,255,255,.04);padding:14px 18px}
+.ev-reportbox{background:rgba(255,255,255,.04);border-color:var(--cardline)}
+.pill,.tagr,.ev-pills span,.vpill{border-radius:999px}
+input,textarea,select{border-radius:12px}
+.hfilt input,.lk input,.bk textarea,textarea{background:#0b0b0e;border-color:rgba(255,255,255,.1)}
+.wrap{padding:30px 28px 56px}
+.wrap.narrow{max-width:880px}
+.pg-h,#v-intel .pg-h{font-size:clamp(30px,3.4vw,44px);font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.pg-lead,#v-intel .pg-lead{font-size:18px;line-height:1.5;color:var(--label);max-width:760px}
+.pg-k,.sec-k{font-size:12px;font-weight:600;letter-spacing:.08em}
+.sec-k::before,.pg-k::before{border-radius:50%}
+.subtabs{border-bottom:none;padding:6px 0;margin-bottom:22px}
+.subtabs a,.subtabs.intel a{padding:8px 16px;margin:0;border:none;border-radius:999px;font-size:13px;font-weight:500;
+  letter-spacing:0;text-transform:none;color:var(--label)}
+.subtabs.intel{gap:4px;align-items:center}
+.subtabs a:hover,.subtabs.intel a:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.subtabs a.on,.subtabs.intel a.on{background:var(--text);color:var(--bg);font-weight:600;border:none}
+.sheet-body p,.sheet-body li{font-size:14px;line-height:1.7}
+.sheet-body p.lead{font-size:16px}
+.sheet-body h4{font-size:12px;font-weight:600;letter-spacing:.08em}
+#v-build .sheet-body p.lead{font-size:clamp(20px,2.2vw,26px);line-height:1.4;font-weight:500;letter-spacing:-.02em;color:var(--text)}
+.uses th{font-size:11.5px;font-weight:600;letter-spacing:.07em}
+.uses td,.sheet-body td{font-size:13px}
+.blk-f{border-top:1px solid var(--cardline)}
+#foot{border-top:none;padding:10px 28px}
+::selection{background:rgba(255,69,58,.3)}
+/* ---- the shell gets the room; the lists fold away underneath ---- */
+#p-right .pcwin{order:1;flex:1 1 0;min-height:240px}
+#p-right .pc-body{flex:1 1 0;height:auto;min-height:0;font-size:13px;padding:6px 18px 12px}
+#p-right #p-side{order:2;flex:0 0 auto}
+#p-right #p-side:not(.fold){flex:0 0 min(52%,420px)}
+#p-side.fold .sidesec{display:none!important}
+#p-side.fold .sidetabs{border-bottom:none}
+.sidetabs{align-items:center}
+.sidefold{margin-left:auto;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.06);display:grid;place-items:center;flex:0 0 auto}
+.sidefold span{width:7px;height:7px;border-right:2px solid var(--label);border-bottom:2px solid var(--label);transform:rotate(-135deg) translate(-1px,-1px)}
+#p-side.fold .sidefold span{transform:rotate(45deg) translate(-1px,-1px)}
+#p-side.fold .stab{color:var(--dim)}
+#p-side.fold .stab.on{color:var(--label);font-weight:500;border-bottom-color:transparent}
+.pc-foot{padding:8px 18px}
+@media (max-width:900px){
+  #p-right .pcwin{flex:0 0 auto;min-height:0}
+  #p-right .pc-body{flex:none;height:260px}
+  #p-right #p-side:not(.fold){flex:0 0 auto}
+}
+@media (min-width:901px) and (max-height:660px){
+  #p-right .pcwin{flex:0 0 auto}
+  #p-right .pc-body{flex:none;height:240px}
+}
+/* ---- polish: small additive refinements, kept in one block so they can be dropped together ---- */
+/* Keyboard focus is a clear 2px ring; the 1px one was hard to see on the dark page. */
+:focus-visible{outline:2px solid var(--red-t);outline-offset:2px}
+.clk:focus-visible{outline:2px solid var(--red-t);outline-offset:-2px}
+/* Feed rows keep two lines when the column is wide enough: a long place name is cut with an
+   ellipsis instead of wrapping. In a narrow column it still wraps, so the city is never lost. */
+#feed-rows{container-type:inline-size}
+.e-ip{flex:none}
+@container (min-width:400px){
+  .e-l1>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+/* Counters change many times a minute, so every digit takes the same width and nothing jitters. */
+#m-total,#m-rate,#band .c3 .n,.nc-when,.e-ip,.e-ts{font-variant-numeric:tabular-nums}
+/* Before the first reading the numbers are held back, not shown as a confident zero. */
+#m-total,#m-rate{transition:opacity .35s ease}
+#hero.pending #m-total,#hero.pending #m-rate{opacity:.25}
+/* Reserve the space the late-arriving blocks take, so the page does not jump when they land. */
+#look-cards:empty{min-height:112px}
+#filters:empty{min-height:40px}
+@media (min-width:901px){
+  #band:has(#cards3:empty){min-height:55px}
+  .had-spot #spot-ban[hidden]{display:block;visibility:hidden;height:67px}
+}
+/* Contrast: grey on the white pill, and red on the dark red banner, were under 4.5:1. */
+#p-side.fold .stab.on{color:var(--bg);font-weight:600}
+.spotban.hit .sb-tag,.spot.hit .sb-tag{color:#ff6961}
+/* A new row settles into place. It moves, it does not fade, so a dimmed row keeps its dimming. */
+@keyframes evtin{from{transform:translateY(-5px)}to{transform:none}}
+.evt.fresh{animation:arrive 1.1s ease-out,evtin .22s ease-out}
+.evt.sev-high.fresh{animation:evtin .22s ease-out}
+@media (max-width:900px){
+  /* The meta line wraps on a phone instead of being cut mid-word. */
+  .nc-meta{white-space:normal}
+  /* The tab row scrolls sideways; a fade on the side with more says so. */
+  #tabs.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+  #tabs.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 30px);mask-image:linear-gradient(90deg,transparent,#000 30px)}
+  #tabs.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent)}
+}
+/* ---- layout: one left edge and one gutter on every page, and no wide empty bands ---- */
+/* The spotlight banner sat 22px inside the cards below it; it now lines up with them. */
+#hero .hero-right #spot-ban{margin-left:0;margin-right:0}
+@media (min-width:1101px){
+  /* Use: the two commands and the four numbers share a row instead of a half-empty bar over a strip. */
+  #v-use .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:18px;align-items:stretch}
+  #v-use .wrap > *{grid-column:1/-1}
+  #v-use .pg-h{grid-row:1}
+  #v-use .pg-lead{grid-row:2}
+  #v-use .st-hero{grid-column:1;grid-row:3;padding:6px 0 0;display:block}
+  #v-use .st-hero .st-term{height:100%;margin:0}
+  #v-use .st-stats{grid-column:2;grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px;align-self:stretch}
+  #v-use .st-stats > div{display:flex;flex-direction:column;justify-content:center}
+  /* About: the same left edge as the other pages, and the text runs in two columns, not one thin strip. */
+  #v-build .wrap.narrow{max-width:none}
+  #v-build .sheet-body .sub{column-count:2;column-gap:64px}
+  #v-build .sheet-body .sub > p.lead{column-span:all;max-width:980px;margin-bottom:26px}
+  #v-build .sheet-body h4{break-after:avoid;break-inside:avoid}
+  #v-build .sheet-body li,#v-build .sheet-body p,#v-build .sheet-body .diag,#v-build .sheet-body .note{break-inside:avoid}
+}
+@media (min-width:560px) and (max-width:900px){
+  /* On a tablet the More menu sits beside the brand instead of taking a full row of its own. */
+  #bar{position:relative}
+  .bar-r{position:absolute;top:10px;right:16px;flex:none;width:auto}
+  .more{width:auto}
+  #t-more{width:auto}
+  #more-menu{left:auto;right:0;min-width:230px}
+  .livedot{margin-right:96px}
+}
+@media (prefers-reduced-motion:reduce){.evt.fresh,.evt.sev-high.fresh{animation:none}#m-total,#m-rate{transition:none}}
+@media (max-width:767px){
+  /* phones: every control a 40 px tall tap area */
+  #tabs a,#t-more{height:40px;min-height:40px}
+  .kc,.stab{min-height:40px}
+  .sidefold{width:40px;height:40px}
+  .tally button{display:inline-flex;align-items:center;min-height:40px}
+  .brand{display:inline-flex;align-items:center;min-height:40px}
+}
 </style>
+<script>try{if(localStorage.getItem("uninvited.spot")==="1")document.documentElement.classList.add("had-spot")}catch(e){}</script>
 </head>
 <body>
 <a class="skip" id="skip" href="#">Skip to content</a>
@@ -860,12 +1358,15 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
         <a href="#intel" data-view="intel" id="tab-intel" title="Threat intel: the attackers, the evidence and the feed">Threat Intel<span class="tabn" id="tab-count"></span><i class="tabdot" id="tab-dot"></i></a>
         <a href="#use" data-view="use" title="How to use this feed for your own threat intel">Use it</a>
         <a href="#build" data-view="build" title="What this is, how it is built, and how the feed decides">About</a>
-        <a href="/week" title="The weekly digest, written by the feed">This week</a>
-      </nav>
+        <a href="/week" title="The weekly digest, written by the feed">This week</a>      </nav>
       <div class="livedot"><i id="beacon"></i><span id="host">connecting</span></div>
+        <span class="vh" id="shell-say" role="status" aria-live="polite"></span>
     </div>
     <div class="bar-r">
-      <button type="button" id="whoami" hidden title="What this server recorded from your address"></button>
+      <div class="more">
+      <button type="button" id="t-more" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu">More <span aria-hidden="true">&#9662;</span></button>
+      <div id="more-menu" role="menu" hidden>
+      <button type="button" id="whoami" hidden class="mi" title="What this server recorded from your address"></button>
       <button id="t-probe" title="See what you're exposing to the internet">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" aria-hidden="true">
@@ -884,17 +1385,29 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
         <span class="snd-l" id="snd-l">sound off</span>
       </button>
       {{owner_link}}
+      </div>
+      </div>
     </div>
   </div>
 
   <div id="v-live" class="view on">
     <h1 class="vh">I left a server open on purpose. Here is what knocked.</h1>
-
-  <div id="hero">
+  <div id="hero" class="pending">
     <div class="hero-l">
-      <div class="hero-cap">Unsolicited connections</div>
-      <div id="m-total" class="d">0</div>
-      <div class="hero-sub">since <span id="since-d">&hellip;</span> &middot; <b class="d" id="m-rate">0.0</b> a minute right now</div>
+      <div class="hero-top">
+        <div class="big-w">
+          <div class="hero-cap">Connections since <span id="since-d">&hellip;</span></div>
+          <div class="big24 d"><b id="m-total">0,000,000</b></div>
+        </div>
+        <div class="big-t">
+          <div class="big-h">and <b class="d" id="m-rate">000.0</b> more every minute</div>
+          <p class="hero-why">A server left open on purpose. Nothing legitimate points at this address, so every connection is a scan, a probe or an attack. The visitors are real; the services they find are decoys.</p>
+        </div>
+      </div>
+      <div id="strip">
+        <canvas id="chart"></canvas>
+        <div class="strip-lab"><span style="left:0">24h ago</span><span id="chart-peak">&hellip;</span><span style="right:0">now</span></div>
+      </div>
       <div class="hero-stats">
         <span><b class="d atk" id="m-attacks">0</b>&nbsp;attacking hosts</span>
         <span class="sep">&middot;</span>
@@ -903,16 +1416,18 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
         <span id="m-acc-w" hidden><b class="d" id="m-acc"></b>&nbsp;of week-old listings came back within a day</span>
       </div>
     </div>
-    <div class="hero-r" id="look">
-      <div class="hero-cap">Worth a look &middot; last hour</div>
-      <div id="look-cards"></div>
-      <div id="look-bulk" hidden><span class="nc-tag">BULK OF IT</span><span id="look-bulk-t"></span></div>
+    <div class="hero-right">
+      <a id="spot-ban" class="spotban" href="#intel" hidden></a>
+      <div class="hero-r" id="look">
+        <div class="hero-cap">Worth a look &middot; last hour</div>
+        <div id="look-cards"></div>
+        <div id="look-bulk" hidden><span class="nc-tag">BULK OF IT</span><span id="look-bulk-t"></span></div>
+      </div>
     </div>
   </div>
 
-  <div id="strip">
-    <canvas id="chart"></canvas>
-    <div class="strip-lab"><span style="left:0">24h ago</span><span id="chart-peak">&hellip;</span><span style="right:0">now</span></div>
+  <div id="band" aria-label="The last 24 hours, narrowed at each step">
+    <div id="cards3" aria-label="Narrowed at each step"></div>
   </div>
 
   <div id="grid">
@@ -926,6 +1441,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
       <div class="pbody" id="feed-rows"></div>
     </section>
 
+    <div id="p-mid">
     <section class="panel" id="p-map">
       <div class="phead">
         <span class="ptitle">Global origins</span>
@@ -935,12 +1451,15 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
       <div class="tally" id="tally"></div>
       <div class="tally-note"><span style="color:var(--red-t)">red</span> = exploit &middot; drag to turn, ctrl + scroll to zoom &middot; pick a country to filter the feed</div>
     </section>
+    </div>
 
-    <section class="panel" id="p-side" data-side="hosts">
+    <div id="p-right">
+    <section class="panel fold" id="p-side" data-side="hosts">
       <div class="sidetabs" role="tablist" id="side-tabs" aria-label="Details">
         <button class="stab on" role="tab" data-s="hosts">Top hosts</button>
         <button class="stab" role="tab" data-s="camp">Campaigns</button>
         <button class="stab" role="tab" data-s="creds">Credentials</button>
+        <button type="button" class="sidefold" id="side-fold" aria-expanded="false" aria-controls="s-hosts" title="Show or hide the lists"><span aria-hidden="true"></span></button>
       </div>
 
       <div class="sidesec" id="s-hosts">
@@ -984,6 +1503,17 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
       </div>
     </section>
 
+    <section id="pc" class="pcwin" hidden aria-label="Live view of the pretend server">
+      <div class="pc-bar">
+        <span class="pc-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="pc-title" class="pc-title">Administrator: Command Prompt</span>
+        <span id="pc-state" class="pc-state">Idle</span>
+      </div>
+      <div id="pc-body" class="pc-body" role="log" aria-live="off"></div>
+      <div id="pc-foot" class="pc-foot"></div>
+    </section>
+    </div>
+
   </div>
 
   </div><!-- /v-live -->
@@ -1000,13 +1530,78 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
       </nav>
 
       <div class="sub on" data-sub="overview">
+      <section class="blk spot" id="spot" hidden aria-label="Vulnerability in focus">
+        <div class="spot-head">
+          <span class="sb-radar big" aria-hidden="true"></span>
+          <div class="spot-title"><span class="sb-tag">In focus</span>
+            <h3><span id="spot-name"></span><small id="spot-cve"></small></h3></div>
+          <span class="spot-pill" id="spot-pill">Armed</span>
+          <div class="spot-clock"><b id="spot-since">&ndash;</b><span>since the last attempt</span></div>
+        </div>
+        <div class="spot-b">
+          <p class="spot-sum" id="spot-sum"></p>
+          <div class="spot-nums">
+            <div><b class="d c" id="spot-n">0</b><span id="spot-n-l">attempts since disclosure</span></div>
+            <div><b class="d" id="spot-h">0</b><span>different hosts</span></div>
+            <div><b class="d c" id="spot-n24">0</b><span>in the last 24 hours</span></div>
+            <div><b class="d" id="spot-pr">0</b><span>IIS probes, 24 h</span></div>
+            <div><b class="d sm" id="spot-first">&ndash;</b><span id="spot-first-l">first seen</span></div>
+          </div>
+          <div id="spot-wait" class="spot-wait" hidden></div>
+
+          <h4 class="spot-h4"><span>Attempts per hour</span><em id="spot-chart-note">last 72 hours</em></h4>
+          <div class="spot-chart" id="spot-chart" role="img"></div>
+          <div class="spot-chartx"><span>72 hours ago</span><span>now</span></div>
+          <h4 class="spot-h4"><span>IIS scanning around it</span><em>every probe for IIS, attack or not</em></h4>
+          <div class="spot-chart pr" id="spot-pchart" role="img"></div>
+
+          <h4 class="spot-h4"><span>Latest attempts</span><em id="spot-live-note">updates every 15 seconds</em></h4>
+          <div class="spot-feed" id="spot-feed"></div>
+          <div id="spot-cmds-wrap" hidden>
+            <h4 class="spot-h4"><span>Commands they sent</span><em>read from the request headers, shown defanged, never run</em></h4>
+            <div class="spot-feed" id="spot-cmds"></div>
+          </div>
+
+          <div id="spot-actors-wrap" hidden>
+            <h4 class="spot-h4"><span>Who keeps coming back</span><em>how often each host comes back, and the Windows builds it cycles through</em></h4>
+            <div class="spot-feed" id="spot-actors"></div>
+            <div class="spot-feed" id="spot-links" hidden></div>
+          </div>
+
+          <div id="spot-data" hidden>
+            <div class="spot3">
+              <div><h5>What they tried to do</h5><div id="spot-intents"></div></div>
+              <div><h5>Where they came from</h5><div id="spot-where"></div></div>
+              <div><h5>What they tried to download</h5><div id="spot-drops"></div></div>
+            </div>
+          </div>
+
+          <h4 class="spot-h4"><span>Anatomy of the request</span><em>lit when seen here</em></h4>
+          <div class="spot-anat" id="spot-anat"></div>
+
+          <h4 class="spot-h4"><span>If you run IIS</span></h4>
+          <div class="spot-def">
+            <div><h5>What to do</h5><ul>
+              <li>Install Microsoft's update of 2026-12-08 on every IIS server that runs classic ASP.NET.</li>
+              <li>If a server faced the internet before it, read its logs for the signs on this card.</li>
+              <li>Do not trust a status code. A 500 reply can still mean the request worked.</li></ul></div>
+            <div><h5>In your own web logs, search for</h5><ul>
+              <li>A run of <code>/.../</code> segments in the path.</li>
+              <li><code>/(X(</code> or <code>/(S(</code> segments, above all long ones.</li>
+              <li><code>aspnet_webadmin</code> or <code>WinSxS</code> inside a URL.</li>
+              <li>Any URL over 259 characters, or <code>..?</code> before the query.</li></ul></div>
+          </div>
+          <div class="spot-foot"><span id="spot-watch"></span><span id="spot-refs"></span></div>
+        </div>
+      </section>
+
       <h1 class="pg-h">Who is attacking, what they run, and how to block them.</h1>
       <p class="pg-lead">Every host that attacks a server left open on purpose is scored, tagged and published.
         No key, no signup, and a number on this page can go down.</p>
       <p class="ibrief" id="ibrief">Reading the data&hellip;</p>
-      <section class="blk acch" id="acc" aria-label="Measured accuracy">
+      <section class="blk acch" id="acc" aria-label="Measured persistence">
         <div class="acch-l">
-          <div class="acch-k">Measured accuracy &middot; recomputed hourly from the raw data</div>
+          <div class="acch-k">Measured persistence &middot; recomputed hourly from the raw data</div>
           <div class="acch-row"><b class="d" id="acc-l1">&ndash;</b>
             <span class="acch-t">of hosts already on record for a week attacked again within 24 hours</span></div>
           <em class="acch-n" id="acc-l1n">&nbsp;</em>
@@ -1015,11 +1610,13 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
       </section>
 
       <div class="trustl">
-        <span><b>Spoof-proof</b> TCP sessions only</span>
+        <span><b>Verified</b> completed TCP sessions only</span>
         <span><b>Earned</b> 3 or more real attack events</span>
         <span><b>Scanners apart</b> and their names confirmed</span>
         <span><b>Ages out</b> 3 to 11 days after the last attack</span>
       </div>
+
+
 
       <div class="ovrow">
         <section class="blk ov-top">
@@ -1031,7 +1628,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
         <section class="blk ov-urls">
           <div class="phead"><span class="ptitle">Malware infrastructure</span><span class="pnote" id="urls-ov-note">7 days</span></div>
           <div id="urls-ov" class="blk-b"></div>
-          <div class="pfoot">Defanged, never fetched. Listed once two hosts deliver a URL, or a host its own copy. Grey: one host, not listed.</div>
+          <div class="pfoot">Defanged, never fetched. Listed once two hosts deliver a URL, or a host its own copy. Gray: one host, not listed.</div>
         </section>
       </div>
 
@@ -1211,7 +1808,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
             <span class="pnote" id="pw-note">no password is shown here, only their shape</span></div>
           <div class="pwgrid" id="pw-grid"></div>
           <div class="blk-b" style="padding:12px 18px 14px">
-            <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--label)">Length of the password tried</div>
+            <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--label)">Length of the password tried</div>
             <div class="pwlen" id="pw-len"></div>
             <div class="pwlen-x" id="pw-lenx"></div>
           </div>
@@ -1224,7 +1821,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
                  placeholder="Type a password to look it up in the list of guesses" aria-label="Password to check">
           <button type="submit" class="pact" data-glyph="&rarr;">Check</button>
         </form>
-        <div class="lk-foot"><span class="lk-msg" id="pw-msg">The 20,000 most tried passwords are downloaded to your browser once, and the check runs there. Nothing you type leaves this page.</span></div>
+        <div class="lk-foot"><span class="lk-msg" id="pw-msg">Passwords tried from three or more hosts are downloaded to your browser once, and the check runs there. Nothing you type leaves this page.</span></div>
         <div class="pw-rank" id="pw-rank" hidden title=""><i></i></div>
       </section>
 
@@ -1242,7 +1839,7 @@ details.smp[open] summary .ptitle::before{content:"- ";color:var(--label)}
           <span class="pnote" id="urls-note">7 days</span></div>
         <div class="blk-b" id="urls"></div>
         <p class="fine pad">From exploit requests that carried a download command. Defanged, never fetched, and a file name only
-          hints at a family. A URL is listed once two different hosts deliver it, or a host delivers its own copy. Grey rows came
+          hints at a family. A URL is listed once two different hosts deliver it, or a host delivers its own copy. Gray rows came
           from one host and stay out of the files until a second one asks.</p>
       </section>
 
@@ -1761,15 +2358,18 @@ with open(STATE, "w") as f:
       <h4>The decoys</h4>
       <ul>
         <li><b>SSH</b> runs a real key exchange through paramiko, so passwords and public
-          key fingerprints land intact. Auth always returns <code>AUTH_FAILED</code> and
-          channel requests are refused. No shell, no SFTP, no forwarding.</li>
+          key fingerprints land intact. A weak password, or root or admin on the third try,
+          opens a Linux shell where every answer is invented and nothing typed is run. Other
+          logins fail, and there is no SFTP and no forwarding.</li>
         <li><b>Telnet</b> strips IAC negotiation before parsing, otherwise option bytes end
-          up inside the username.</li>
+          up inside the username. A login that gets in reaches the same invented shell as SSH.</li>
         <li><b>HTTP</b> matches every request against a signature table. Dotenv exposure,
           Log4Shell, PHPUnit eval-stdin, Spring Actuator, IoT router RCE, and MCP endpoint
           discovery, which showed up for the first time this month.</li>
         <li><b>RDP</b> pulls the <code>mstshash</code> cookie from the X.224 connection
-          request, which usually carries the username for free.</li>
+          request, which usually carries the username for free. When the client sends a
+          Network Level Authentication login, the decoy reads the account, domain and
+          workstation name, then fails the login. The password hash is never stored.</li>
         <li><b>SIP</b> resolves the dialed country code on INVITE, so toll fraud is obvious.
           Someone billing calls through a PBX I do not have.</li>
         <li><b>SMB</b> reports the dialect, separating EternalBlue-era scanners from
@@ -1791,19 +2391,45 @@ with open(STATE, "w") as f:
         <li data-needs="DNP3" hidden><b>DNP3</b> runs power and water utilities. The decoy answers the
           link-layer questions and acknowledges requests, and records whether a client read, wrote or
           tried to operate or restart the device. It is newer and less proven than the others.</li>
-        <li data-needs="CAM" hidden><b>IP camera</b> pretends to be a network camera, on its web port and
+        <li data-needs="CAM" hidden><b>IP camera</b> emulates a network camera, on its web port and
           its video port. Every login fails and the passwords tried are recorded. A known camera exploit
           gets the answer a vulnerable camera would give, so the next step, usually a download command, is
           captured. Nothing is ever run.</li>
-        <li data-needs="ROUTER" hidden><b>Router</b> pretends to be a home router, on its admin page and its
+        <li data-needs="ROUTER" hidden><b>Router</b> emulates a home router, on its admin page and its
           remote-management port. Default passwords are recorded and refused. Router exploits get the
           answer a vulnerable router would give, and the command that follows is captured. Nothing is run.</li>
         <li data-needs="MCP" hidden><b>AI tool server</b> answers like a Model Context Protocol server and a
           model API. It lists a few tools and refuses every call, and it records what a client asks for and
           what it tries to make the tools or the model do.</li>
+        <li data-needs="LLM" hidden><b>AI model server</b> answers like an exposed Ollama (or llama.cpp or vLLM)
+          server. It lists a few invented models and answers with canned text, and it records the prompt, the
+          model asked for, any tool calls and the shape of an API key, never the key. Nothing is generated or run.</li>
+        <li data-needs="CLOUD" hidden><b>Cloud and container APIs</b> emulate an open Docker or Kubernetes
+          API, a cloud instance-metadata service and a CI server. A container or pod a visitor creates is a row
+          in a table, never started. Images and download links are recorded and never fetched.</li>
+        <li data-needs="REDIS" hidden><b>Redis</b> answers like an open Redis server with an invented keyspace. A
+          configuration change that points the save directory at an SSH or cron folder is recorded for what it
+          is, and nothing is written. Commands go to the invented shell, which runs nothing.</li>
+        <li data-needs="MONGO" hidden><b>MongoDB</b> speaks the wire protocol of an open MongoDB and serves invented
+          collections. Drops and ransom notes are recorded, and nothing is deleted.</li>
+        <li data-needs="ES" hidden><b>Elasticsearch</b> answers as an open node, by default an old one that exploit
+          scripts look for. Indices are invented, and a script it is sent is read, never run.</li>
+        <li data-needs="MYSQL PGSQL MSSQL" hidden><b>SQL servers</b> (MySQL, PostgreSQL, SQL Server) speak the real login and query
+          protocols over invented databases. Which attacks they try is recorded. A password check value is seen and not kept,
+          and no statement is run.</li>
+        <li data-needs="PORTAL" hidden><b>Admin portals</b> imitate the login and status pages of VPN gateways, mail, wiki,
+          monitoring and storage products. A visitor's login is refused, and an exploit for a known flaw is recorded for what it
+          is. Nothing in them runs a command or opens a connection.</li>
+        <li data-needs="VNC" hidden><b>Remote desktop (VNC)</b> offers a password that never works, or an empty desktop that
+          shows nothing. The response to its challenge is counted and discarded.</li>
+        <li data-needs="MQTT" hidden><b>Message broker</b> answers like an open MQTT broker with invented building sensors. A
+          message sent to it reaches no one.</li>
+        <li data-needs="IIS" hidden><b>Windows web server</b> emulates IIS running ASP.NET, with the
+          default pages and the errors a real one gives. A request shaped like the NemesIIS attack gets the
+          answer a vulnerable server would give. Nothing in it is run.</li>
       </ul>
 
-      <h4 data-needs="MODBUS S7 ENIP DNP3 CAM ROUTER MCP">Why those decoys</h4>
+      <h4 data-needs="MODBUS S7 ENIP DNP3 CAM ROUTER MCP IIS LLM CLOUD REDIS MONGO ES MYSQL PGSQL MSSQL PORTAL VNC MQTT">Why those decoys</h4>
       <p data-needs="MODBUS S7 ENIP DNP3">The industrial decoys are here because controllers for power, water and
         factories sit on the internet far more often than they should, and the traffic that looks for them is
         rarely published. Reading a controller and stopping one are different acts, so the decoys record which
@@ -1816,13 +2442,24 @@ with open(STATE, "w") as f:
       <p data-needs="MCP" hidden>The AI tool server is the newest. Tool servers and model APIs are being put on
         the internet quickly, and this decoy shows who is already looking for them and what they ask the tools
         to do. Nothing it is asked to do is done.</p>
+      <p data-needs="LLM" hidden>Exposed model servers are sold on as free compute. The model decoy shows who
+        is hunting for them, which paid models they ask for, and what they try to make a model do.</p>
+      <p data-needs="CLOUD" hidden>Open container and cluster APIs are taken over for cryptomining within minutes.
+        The cloud decoys record what is deployed, which images are pulled and which credentials are read.</p>
+      <p data-needs="REDIS MONGO ES MYSQL PGSQL MSSQL" hidden>Databases left open are wiped for ransom or used to plant keys. The
+        decoys show which ones are being hunted and what each visitor does first. Every planted login leads to
+        another decoy, so a stolen secret can be followed from one to the next.</p>
+      <p data-needs="IIS" hidden>The Windows web server decoy is here for one vulnerability at a time. While a
+        flaw in IIS is being exploited, this is the port that sees who tries it first.</p>
 
       <h4>Nothing sent here runs</h4>
       <ul>
         <li>Every read is size-capped, every connection has a hard timeout, and a global
           semaphore caps concurrency.</li>
         <li>Attacker input never reaches a shell, an interpreter, a file path or a SQL
-          string. Every query is parameterised and every output escaped.</li>
+          string. Every query is parameterized and every output escaped.</li>
+        <li>The invented shells have no access to files, processes or the network, and a
+          test enforces that.</li>
         <li>The unit runs with an empty <code>CapabilityBoundingSet</code>,
           <code>ProtectSystem=strict</code>, <code>NoNewPrivileges</code>, a syscall filter,
           and one writable directory.</li>
@@ -1843,7 +2480,7 @@ with open(STATE, "w") as f:
           others are identified by reverse DNS rather than CIDR lists, because
           <code>census8.shodan.io</code> outlives whatever address it runs on. They are
           counted separately so the attack number means something.</li>
-        <li><b>Hosts cluster by behaviour, not by network.</b> Shared credentials are the
+        <li><b>Hosts cluster by behavior, not by network.</b> Shared credentials are the
           edge, union-find does the grouping. Twelve addresses replaying one list are one
           actor with one tool.</li>
         <li><b>Passwords get identified.</b> <code>xc3511</code> is XiongMai camera
@@ -1861,7 +2498,7 @@ with open(STATE, "w") as f:
         beside it. Research scanners get
         <a href="/feed/research-7d.txt" target="_blank" rel="noopener">their own list</a>, so
         they never land in a blocklist. A firewall pulls it on a timer and denies it at the
-        perimeter. The dashboard is the demo. The feed is the product.</p>
+        perimeter. The dashboard shows how the data is collected. The feed is the part meant for use.</p>
       <p>Passwords are exported too, at
         <a href="/api/wordlist?counts=true" target="_blank" rel="noopener">/api/wordlist</a>,
         ranked by frequency. Passwords only, no usernames attached and no addresses, because
@@ -1931,6 +2568,11 @@ with open(STATE, "w") as f:
       <p>Public DNS resolvers, Cloudflare's network, the big search crawlers, private and shared
         address space, and anything on my own exclude list never make it in, however they behave.</p>
 
+      <h4>Written reports</h4>
+      <p>The <a href="/week">weekly digest</a> and the <a href="/report/latest">latest report</a> are written
+        from the same data as the feed. Any address on the Threat Intel tab also has a case file that
+        lays out its visit in order, with a card you can share.</p>
+
       <h4>A wrong entry</h4>
       <p>Addresses get reassigned, so a host can be listed for what its last owner did. Open
         any address on the Threat Intel tab and press report. It comes to me with your note,
@@ -1984,6 +2626,7 @@ const S = {
 function paintHead(){
   $("#m-total").textContent = nfmt(S.total);
   $("#m-rate").textContent  = Number(S.rate).toFixed(1);
+  $("#hero").classList.remove("pending");           // the placeholder digits give way to the first real reading
   $("#st-total").textContent = S.total >= 1e6 ? (S.total / 1e6).toFixed(1) + "M" : S.total >= 1e3 ? Math.round(S.total / 1e3) + "k" : nfmt(S.total);
   $("#st-days").textContent = nfmt(Math.max(1, Math.floor(S.uptime / 1440)));
   $("#st-armed").textContent = S.protocols.length;
@@ -2099,18 +2742,33 @@ function place(k){
 // What kind of event this is, for the filter chips and for how loud the row is.
 const ICS_PROTOS = new Set(["MODBUS", "S7", "ENIP", "DNP3"]);
 const KINDS = [["all", "All"], ["exploit", "Exploits"], ["login", "Logins"], ["web", "Web"],
-               ["industrial", "Industrial"], ["device", "Devices"], ["ai", "AI tools"]];
+               ["shell", "Commands"], ["industrial", "Industrial"], ["device", "Devices"], ["ai", "AI tools"], ["cloud", "Cloud"], ["database", "Databases"]];
 
 const GENERIC_EXPLOITS = new Set(["Unclassified Probe", "Root Fingerprint", "Open Proxy Probe",
   "HTTP/2 Prior-Knowledge Probe", "MGLNDD Scanner Banner", "Malformed Request", "MCP/LLM Endpoint Discovery",
-  "IP Camera Probe", "RTSP Stream Probe", "TLS Handshake on Plain HTTP", "SOCKS Proxy Probe"]);
+  "IP Camera Probe", "RTSP Stream Probe", "TLS Handshake on Plain HTTP", "SOCKS Proxy Probe", "IIS Probe",
+  "LLM Discovery", "Docker API Probe", "Kubelet API Probe", "Cloud Metadata Probe",
+  "Cloud Role Discovery", "Jenkins Probe", "Git Server Probe", "CI Login Attempt",
+  "Redis Recon", "Mongo Recon", "Elasticsearch Discovery", "Elasticsearch Node Info", "Elasticsearch Plugin Probe",
+  "Redis Non-Protocol Probe", "Mongo Non-Protocol Probe", "Elasticsearch Unknown Request",
+  "SMB Admin Share Probe", "SIP Scanner Probe", "MQTT Wildcard Subscribe"]);
+const DB_PROTOS = new Set(["REDIS", "MONGO", "ES", "MYSQL", "PGSQL", "MSSQL"]);
 
+// A login or command that carried a secret planted on a decoy gets a small tag; the feed line holds only its label.
 function rowInfo(k){
+  const info = rowInfoBase(k);
+  if((k.lines || []).some(p => p[0] === "honey")) info.tag = "used a planted secret";
+  return info;
+}
+
+function rowInfoBase(k){
   const line = k.lines || [];
   const get = key => { const f = line.find(p => p[0] === key); return f ? f[1] : null; };
   const odd = s => /[\u0000-\u0008\u000e-\u001f\ufffd]/.test(s || "");
   const exploit = get("exploit");
-  if(exploit && GENERIC_EXPLOITS.has(exploit) && k.proto === "HTTP"){
+  const ran = get("shell");
+  if(ran != null && !exploit) return {kind: "shell", sev: "mid", title: String(ran).slice(0, 120) || "(empty line)", tag: "ran a command"};
+  if(exploit && GENERIC_EXPLOITS.has(exploit) && (k.proto === "HTTP" || k.proto === "IIS")){
     const t = ((get("method") || "") + " " + (get("path") || "")).trim();
     return {kind: "web", sev: "low", title: t || exploit, tag: t ? exploit : ""};
   }
@@ -2128,12 +2786,30 @@ function rowInfo(k){
     return {kind: "device", sev: "mid", title: t || get("probe") || "probe"};
   }
   if(k.proto === "MCP") return {kind: "ai", sev: "mid", title: get("rpc") || get("tool") || get("path") || "request"};
+  if(k.proto === "LLM") return {kind: "ai", sev: "mid", title: get("prompt") || get("model") || get("path") || "request", tag: get("tags") || ""};
+  if(k.proto === "PORTAL"){
+    const hot = get("flags") || get("honey") || get("cve");
+    return {kind: "cloud", sev: hot ? "high" : "mid", title: String(get("exploit") || get("path") || "request").slice(0, 120), tag: ""};
+  }
+  if(k.proto === "VNC" || k.proto === "MQTT"){
+    const what = get("typed") || get("topic") || get("filter") || get("client") || (k.proto === "VNC" ? "VNC connection" : "MQTT connection");
+    return {kind: "login", sev: "mid", title: String(what).slice(0, 120), tag: exploit && GENERIC_EXPLOITS.has(exploit) ? exploit : ""};
+  }
+  if(DB_PROTOS.has(k.proto)){
+    const what = get("command") || get("commands") || get("query") || get("script") || get("collection") || get("index") ||
+      get("path") || get("user") || "connection";
+    return {kind: "database", sev: "mid", title: String(what).slice(0, 120), tag: exploit && GENERIC_EXPLOITS.has(exploit) ? exploit : ""};
+  }
+  if(k.proto === "CLOUD"){
+    const flags = get("flags"), t = ((get("method") || "") + " " + (get("path") || "")).trim();
+    return {kind: "cloud", sev: flags || get("honey") ? "high" : "mid", title: flags ? ((get("image") || "") + " " + flags).trim() : t || "request"};
+  }
   if(k.proto === "RDP") return {kind: "login", sev: "low", title: k.user ? "mstshash=" + k.user : "connection request"};
   if(k.cred){
     if(odd(k.cred)) return {kind: "login", sev: "low", title: "binary data, not a login"};
     return {kind: "login", sev: "low", title: k.cred.replace(":", " : "), tag: k.mirai ? "Mirai default" : ""};
   }
-  if(k.proto === "HTTP"){
+  if(k.proto === "HTTP" || k.proto === "IIS"){
     const t = ((get("method") || "") + " " + (get("path") || "")).trim();
     return {kind: "web", sev: "low", title: t || "request"};
   }
@@ -2145,9 +2821,29 @@ function kindShown(info, k){
   return (S.kind === "all" || info.kind === S.kind) && (!S.country || (k && k.country === S.country));
 }
 
-function eventNode(k, fresh, info){
+// Display only: identical rows (same host, service and detail) within a minute of each
+// other show as one row with a count. S.feed keeps every real event.
+const GROUP_S = 60;
+const feedKey = (k, info) => k.ip + "|" + k.proto + "|" + info.title + "|" + (info.sub || "");
+const xBadge = n => n > 1 ? '<span class="e-x" title="' + n + ' identical requests">x' + n + "</span>" : "";
+function collapseRows(rows, keep){
+  const out = [], open = new Map();
+  rows.forEach(k => {
+    const info = rowInfo(k);
+    if(keep && !keep(info, k)) return;
+    const key = feedKey(k, info), g = open.get(key);
+    if(g && g.last - k.ts <= GROUP_S){ g.n += 1; g.last = k.ts; return; }
+    const ng = {k, info, n: 1, last: k.ts};
+    open.set(key, ng); out.push(ng);
+  });
+  return out;
+}
+
+function eventNode(k, fresh, info, count){
   info = info || rowInfo(k);
+  count = count || 1;
   const n = document.createElement("div");
+  n.dataset.gkey = feedKey(k, info); n.dataset.gts = k.ts; n.dataset.n = count;
   n.className = "evt clk sev-" + info.sev + (fresh ? " fresh" : "") + (isAttack(k) ? "" : " calm");
   n.dataset.ip = k.ip;
   n.dataset.proto = k.proto;
@@ -2156,8 +2852,8 @@ function eventNode(k, fresh, info){
   n.setAttribute("role", "button");
   n.style.setProperty("--ec", rowColor(k));
   n.innerHTML =
-    '<span class="e-l1 d"><span><span class="e-ts">' + clock(k.ts) + '</span> <span class="e-proto">' + esc(k.proto) +
-    '</span> &middot; <span class="e-place">' + flag(k.iso) + esc(place(k)) + '</span></span><span class="e-ip">' + esc(k.ip) + "</span></span>" +
+    '<span class="e-l1 d"><span><span class="e-ts">' + clock(k.ts) + '</span>' + xBadge(count) + ' <span class="e-proto">' + esc(k.proto) +
+    '</span> &middot; <span class="e-place" title="' + esc(place(k)) + '">' + flag(k.iso) + esc(place(k)) + '</span></span><span class="e-ip">' + esc(k.ip) + "</span></span>" +
     '<span class="e-l2"><span class="e-title">' + esc(info.title) + "</span>" +
     (info.tag ? '<span class="e-tag">' + esc(info.tag) + "</span>" : "") +
     (k.isp ? '<span class="e-isp">' + esc(k.isp) + "</span>" : "") + "</span>" +
@@ -2174,10 +2870,7 @@ function drawFeed(){
   }
   // A kind filter shows the server's answer for that kind, which reaches back as far as it must.
   const rows = (S.kind !== "all" && S.kindFeed) ? S.kindFeed : S.feed;
-  rows.forEach(k => {
-    const info = rowInfo(k);
-    if(kindShown(info, k)) box.appendChild(eventNode(k, false, info));
-  });
+  collapseRows(rows, kindShown).forEach(g => box.appendChild(eventNode(g.k, false, g.info, g.n)));
   if(!box.children.length) box.innerHTML = '<div class="blank">' +
     (S.kind !== "all" && !S.kindFeed ? "Fetching\u2026" : "Nothing of that kind recorded yet.") + "</div>";
   drawTally();
@@ -2210,6 +2903,21 @@ function pushEvent(k){
   const box = $("#feed-rows");
   const blank = box.querySelector(".blank");
   if(blank) blank.remove();
+  const key = feedKey(k, info);
+  for(const c of box.children){
+    const t = Number(c.dataset.gts);
+    if(k.ts - t > GROUP_S) break;                   // rows are newest first, so nothing further down can match
+    if(c.dataset.gkey !== key) continue;
+    const cnt = Number(c.dataset.n || 1) + 1;
+    c.dataset.n = cnt; c.dataset.gts = Math.max(t, k.ts);
+    c.querySelector(".e-ts").textContent = clock(k.ts);
+    const old = c.querySelector(".e-x");
+    if(old) old.remove();
+    c.querySelector(".e-ts").insertAdjacentHTML("afterend", xBadge(cnt));
+    c.classList.remove("fresh"); void c.offsetWidth; c.classList.add("fresh");
+    box.prepend(c);
+    return;
+  }
   box.prepend(eventNode(k, true, info));
   while(box.children.length > MAX_FEED) box.lastChild.remove();
 }
@@ -2293,7 +3001,8 @@ function drawOffenders(){
 
 /* ================================ map ================================ */
 
-const cv = $("#map"), ctx = cv.getContext("2d");
+const cv = $("#map"), mainCtx = cv.getContext("2d");
+let ctx = mainCtx;      // swapped to the cached layer's context while the still parts are drawn
 let mapW = 0, mapH = 0, land = null;
 const dots = [];
 const DOT_TTL = 600;
@@ -2317,10 +3026,14 @@ function project(lat, lng){
           cy - R * (Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l))];
 }
 
+// Read once. When the visitor asks for less motion the globe jumps to its target, the shell
+// arc is drawn solid and the ping loop repaints at most twice a second.
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function turnTo(lat, lng){
   if(lat == null || lng == null) return;
   globe.tLat = Math.max(-70, Math.min(70, lat));
   globe.tLng = lng;
+  if(REDUCED){ globe.lat = globe.tLat; globe.lng = globe.tLng; globe.spin = false; return; }
   globe.spin = true;
 }
 
@@ -2356,7 +3069,7 @@ function wantDetail(){
 function sizeMap(){
   const box = cv.parentElement;
   const w = box.clientWidth || 400, h = box.clientHeight || 400;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   cv.style.width = Math.round(w) + "px"; cv.style.height = Math.round(h) + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2475,7 +3188,8 @@ function drawLinks(now){
   ctx.lineWidth = 0.5;
   let linked = 0;
   groups.forEach(group => {
-    const pts = group.map(d => ({d, p: project(d.lat, d.lng)})).filter(x => x.p);
+    // Pairs grow with the square of the group, so a busy network is capped at its newest 40 dots.
+    const pts = group.slice(-40).map(d => ({d, p: project(d.lat, d.lng)})).filter(x => x.p);
     if(pts.length < 2) return;
     linked += pts.length;
     const fade = d => Math.max(0, 1 - (now - d.t) / DOT_TTL);
@@ -2492,6 +3206,81 @@ function drawLinks(now){
   });
   ctx.globalAlpha = 1;
   return linked;
+}
+
+// ---- the live shell link: a dotted arc from whoever is connected to the decoy shell to this server ----
+// HOME is set from the site config (a city-level point). Only an intruder who is on the shell panel right now
+// (SHELL_IP, set by paintScreen) gets a great-circle arc, lifted off the globe in the middle and dashed, the dashes
+// marching toward the server with a bright packet running in on each new command. Everyone else is just a dot.
+let HOME = null, SHELL_IP = null, SHELL_LAST = 0;
+const LINE_TTL = 24;
+const unit = (lat, lng) => { const p = lat * RAD, l = lng * RAD; return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)]; };
+const llOf = v => [Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD, Math.atan2(v[1], v[0]) / RAD];
+function midway(lat, lng){
+  if(!HOME) return [lat, lng];
+  const a = unit(lat, lng), b = unit(HOME.lat, HOME.lng), m = [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const n = Math.hypot(m[0], m[1], m[2]);
+  return n < 0.2 ? [lat, lng] : llOf([m[0] / n, m[1] / n, m[2] / n]);      // nearly opposite: just face the origin
+}
+function drawArcs(now){
+  if(!HOME) return;
+  const [cx, cy] = centre();
+  const b = unit(HOME.lat, HOME.lng);
+  if(!SHELL_IP) return;
+  const mine = dots.filter(d => d.ip === SHELL_IP).slice(-1);       // one intruder, one arc
+  const recent = mine.map(d => ({...d, t: Math.max(d.t, SHELL_LAST), exploit: false, hot: true, color: "#f5a524"}));
+  ctx.lineCap = "round";
+  for(const d of recent){
+    const a = unit(d.lat, d.lng);
+    const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+    const w = Math.acos(dot);
+    if(w < 0.03 || Math.PI - w < 0.03) continue;
+    const lift = 0.22 * Math.min(1, w / 1.5), sw = Math.sin(w), age = now - d.t;
+    const at = t => {
+      const k1 = Math.sin((1 - t) * w) / sw, k2 = Math.sin(t * w) / sw;
+      const [lat, lng] = llOf([a[0] * k1 + b[0] * k2, a[1] * k1 + b[1] * k2, a[2] * k1 + b[2] * k2]);
+      const p = project(lat, lng);
+      if(!p) return null;
+      const s = 1 + lift * Math.sin(Math.PI * t);
+      return [cx + s * (p[0] - cx), cy + s * (p[1] - cy)];
+    };
+    const fade = 1;                                   // stays drawn for as long as they are connected
+    ctx.strokeStyle = d.color;
+    ctx.lineWidth = d.exploit ? 2.2 : 1.7;
+    ctx.globalAlpha = 0.9;
+    ctx.setLineDash(REDUCED ? [] : [3, 5]);
+    ctx.lineDashOffset = REDUCED ? 0 : -(now * 14);
+    ctx.beginPath();
+    let pen = false;
+    for(let i = 0; i <= 40; i++){
+      const p = at(i / 40);
+      if(!p){ pen = false; continue; }
+      if(pen) ctx.lineTo(p[0], p[1]); else { ctx.moveTo(p[0], p[1]); pen = true; }
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if(age < 3.2){                                    // the packet: one bright point running in, on each new command
+      const p = at(Math.min(1, age / 3));
+      if(p){ ctx.globalAlpha = 0.95; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawHome(now){
+  if(!HOME) return;
+  const p = project(HOME.lat, HOME.lng);
+  if(!p) return;
+  const pulse = (now % 2.4) / 2.4;
+  ctx.strokeStyle = "#e8e8ea"; ctx.lineWidth = 1;
+  ctx.globalAlpha = (1 - pulse) * 0.7;
+  ctx.beginPath(); ctx.arc(p[0], p[1], 5 + pulse * 16, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p[0], p[1], 3.6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#0b0b0c"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.font = "600 11px 'JetBrains Mono', ui-monospace, monospace";
+  ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = "#0b0b0c";
+  ctx.strokeText("this server", p[0] + 9, p[1]); ctx.fillStyle = "#fff"; ctx.fillText("this server", p[0] + 9, p[1]);
 }
 
 const CALLOUT_TTL = 26;
@@ -2541,16 +3330,34 @@ function drawCallouts(now){
   ctx.textAlign = "left";
 }
 
+// The globe body (limb, graticule, land, night side) only changes when the view turns, the size changes or a
+// minute passes. It is drawn once into an offscreen layer and copied each frame, so a burst of new dots
+// (which repaints at animation speed) costs a copy and the dots, not several thousand projections.
+const layer = document.createElement("canvas"), layerCtx = layer.getContext("2d");
+let layerKey = "";
 function paintMap(){
   if(!mapW) return;
-  ctx.clearRect(0, 0, mapW, mapH);
-  drawLimb();
-  drawGraticule();
-  drawLand();
-  drawNight();
+  const dpr = cv.width / mapW;
+  const key = [mapW, mapH, cv.width, Math.round(globe.lat * 20), Math.round(globe.lng * 20), Math.round(radius()),
+               Math.floor(Date.now() / 60000), land ? 1 : 0].join("|");
+  if(key !== layerKey){
+    if(layer.width !== cv.width || layer.height !== cv.height){ layer.width = cv.width; layer.height = cv.height; }
+    layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+    layerCtx.clearRect(0, 0, layer.width, layer.height);
+    layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx = layerCtx;
+    try{ drawLimb(); drawGraticule(); drawLand(); drawNight(); }
+    finally{ ctx = mainCtx; }
+    layerKey = key;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(layer, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const now = Date.now() / 1000;
   const linked = drawLinks(now);
+  drawArcs(now);
   let visible = 0;
   for(let i = dots.length - 1; i >= 0; i--){
     const d = dots[i];
@@ -2581,6 +3388,7 @@ function paintMap(){
     ctx.globalAlpha = 1;
   }
   drawCallouts(now);
+  drawHome(now);
   $("#map-note").textContent = dots.length ? nfmt(dots.length) + " origins" : "no recent origins";
 }
 
@@ -2591,12 +3399,13 @@ function addDot(k){
     lat: k.lat + (Math.random() - 0.5) * j,
     lng: k.lng + (Math.random() - 0.5) * j * 1.7,
     asn: k.asn == null ? null : k.asn,
-    tag: (k.iso || "??") + "/" + (k.proto || ""),
+    tag: (k.iso || "??") + "/" + (k.proto || ""), ip: k.ip,
     exploit: rowInfo(k).sev === "high",
     color: rowInfo(k).sev === "high" ? ATTACK : rowColor(k), hot: isAttack(k), t: Date.now() / 1000,
   });
   if(dots.length > 500) dots.shift();
-  turnTo(k.lat, k.lng);
+  if(k.ip && k.ip === SHELL_IP){ const [mlat, mlng] = midway(k.lat, k.lng); turnTo(mlat, mlng); }   // face the middle of the route, so both ends show
+  else turnTo(k.lat, k.lng);
   kickPing();
 }
 
@@ -2610,7 +3419,7 @@ function reseedDots(){
       lat: k.lat + (Math.random() - 0.5) * j,
       lng: k.lng + (Math.random() - 0.5) * j * 1.7,
       asn: k.asn == null ? null : k.asn,
-      tag: (k.iso || "??") + "/" + (k.proto || ""),
+      tag: (k.iso || "??") + "/" + (k.proto || ""), ip: k.ip,
       exploit: rowInfo(k).sev === "high",
       color: rowInfo(k).sev === "high" ? ATTACK : rowColor(k), hot: isAttack(k), t: Math.min(now - 5, k.ts),
     });
@@ -2622,10 +3431,13 @@ function reseedDots(){
 
 const PING_S = 2.2;
 let pinging = false;
-function pingLoop(){
+let lastPing = 0;
+function pingLoop(ts){
   const now = Date.now() / 1000;
-  if(dots.some(d => now - d.t < PING_S)){
-    if(!spinning) paintMap();
+  const fresh = dots.some(d => now - d.t < PING_S);
+  if(fresh || (HOME && SHELL_IP)){
+    // about 30 frames a second for a new ring, 15 while the shell arc keeps marching
+    if(!spinning && !document.hidden && ts - lastPing > (REDUCED ? 500 : fresh ? 33 : 66)){ lastPing = ts; paintMap(); }
     requestAnimationFrame(pingLoop);
   }else pinging = false;
 }
@@ -2690,7 +3502,7 @@ function wireMap(){
 const chartCv = $("#chart"), cctx = chartCv ? chartCv.getContext("2d") : null;
 let chartW = 0, chartH = 0;
 
-const CHART_H = 30;
+const CHART_H = 56;
 
 function sizeChart(){
   if(!chartCv) return;
@@ -2777,7 +3589,7 @@ function loadChart(){
 const TONES = {
   SSH: 659.25, TNET: 523.25, FTP: 440.00, HTTP: 783.99,
   SMTP: 392.00, RDP: 329.63, SMB: 293.66, SIP: 880.00, MODBUS: 369.99,
-  S7: 415.30, ENIP: 466.16, DNP3: 349.23, CAM: 587.33, ROUTER: 493.88, MCP: 698.46,
+  S7: 415.30, ENIP: 466.16, DNP3: 349.23, CAM: 587.33, ROUTER: 493.88, MCP: 698.46, IIS: 554.37, LLM: 622.25, CLOUD: 311.13, MYSQL: 293.66, PGSQL: 246.94, MSSQL: 277.18, REDIS: 261.63, MONGO: 329.63, ES: 440.00, VNC: 392.00, MQTT: 523.25, PORTAL: 369.99,
 };
 const sound = {on: false, ctx: null, last: 0, budget: 0, windowAt: 0};
 
@@ -2956,6 +3768,7 @@ function restoreLayout(){
 // they follow whatever the current track sizes are.
 function layoutGutters(){
   const grid = $("#grid");
+  if(true){ grid.querySelectorAll(".gutter").forEach(el => el.remove()); return; }   // the briefing layout has fixed columns
   grid.querySelectorAll(".gutter").forEach(el => el.remove());
   if(window.innerWidth <= 1250 || window.innerHeight <= 660) return;
   const gr = grid.getBoundingClientRect();
@@ -3051,6 +3864,8 @@ const TECH_NAMES = {
 
 // The CVEs the signatures can name unambiguously. Mirrors intel.py.
 const CVE_NAMES = {
+  "CVE-2017-0144": "EternalBlue",
+  "CVE-2020-0796": "SMBGhost",
   "CVE-2021-44228": "Log4Shell",
   "CVE-2021-3129": "Laravel Ignition",
   "CVE-2014-6271": "Shellshock",
@@ -3058,6 +3873,7 @@ const CVE_NAMES = {
   "CVE-2021-36260": "Hikvision RCE",
   "CVE-2017-7921": "Hikvision auth bypass",
   "CVE-2017-17215": "Huawei HG532 RCE",
+  "CVE-2026-142748": "NemesIIS",
 };
 
 // One small catalog file feeds the Top hosts panel on Live and the whole
@@ -3088,7 +3904,8 @@ const stamp = ts => {
 // the live view wherever it appears, and a score is coloured by how strong it is.
 const PROTO_FALLBACK = {SSH: "#22c55e", TNET: "#06b6d4", FTP: "#3b82f6", RDP: "#fde047",
   SMB: "#94a3b8", SIP: "#f59e0b", HTTP: "#a855f7", SMTP: "#ec4899", MODBUS: "#a3e635",
-  S7: "#bef264", ENIP: "#84cc16", DNP3: "#d9f99d", CAM: "#fb923c", ROUTER: "#2dd4bf", MCP: "#fda4af"};
+  S7: "#bef264", ENIP: "#84cc16", DNP3: "#d9f99d", CAM: "#fb923c", ROUTER: "#2dd4bf", MCP: "#fda4af", IIS: "#38bdf8",
+  LLM: "#fb7185", CLOUD: "#f472b6", MYSQL: "#f59e0b", PGSQL: "#60a5fa", MSSQL: "#f43f5e", REDIS: "#ef4444", MONGO: "#22c55e", ES: "#eab308", VNC: "#fb7185", MQTT: "#c084fc", PORTAL: "#fbbf24"};
 const protoColor = p => (S.colors && S.colors[p]) || PROTO_FALLBACK[p] || "#9a9aa5";
 const scoreColor = n => n >= 60 ? "#ef4444" : n >= 40 ? "#f59e0b" : "#6b6b70";
 const TAG_PROTO = {"ssh-bruteforce": "SSH", "telnet-bruteforce": "TNET", "ftp-bruteforce": "FTP",
@@ -3097,7 +3914,10 @@ const TAG_PROTO = {"ssh-bruteforce": "SSH", "telnet-bruteforce": "TNET", "ftp-br
   "camera-scan": "CAM", "camera-bruteforce": "CAM", "camera-exploit": "CAM",
   "router-scan": "ROUTER", "router-bruteforce": "ROUTER", "router-exploit": "ROUTER",
   "ai-endpoint-scan": "MCP", "ai-endpoint-abuse": "MCP", "proxy-scan": "HTTP",
-  "web-scan": "HTTP", "web-exploit": "HTTP", "cve-exploit": "HTTP"};
+  "web-scan": "HTTP", "web-exploit": "HTTP", "cve-exploit": "HTTP",
+  "iis-scan": "IIS", "nemesiis-exploit": "IIS",
+  "cryptojacking": "CLOUD", "container-escape": "CLOUD", "cloud-credential-theft": "CLOUD",
+  "database-scan": "REDIS", "database-abuse": "REDIS"};
 const tagColor = t => TAG_PROTO[t] ? protoColor(TAG_PROTO[t]) : (t === "persistent" ? "#ef4444" : "#f59e0b");
 const meter = n => '<span class="sc"><span class="sc-track"><i style="width:' + Number(n) +
   "%;background:" + scoreColor(n) + '"></i></span><b class="d" style="color:' + scoreColor(n) + '">' +
@@ -3164,13 +3984,26 @@ function wireSwitches(){
       $("#hosts-foot-vol").hidden = score;
     };
   });
-  $$("#side-tabs .stab").forEach(b => {
+  const SIDE_PANEL = {hosts: "s-hosts", camp: "s-camp", creds: "p-creds"};
+  const sideTabs = $$("#side-tabs .stab");
+  sideTabs.forEach(b => {
     b.setAttribute("aria-selected", b.classList.contains("on") ? "true" : "false");
+    b.setAttribute("aria-controls", SIDE_PANEL[b.dataset.s] || "");
+    b.tabIndex = b.classList.contains("on") ? 0 : -1;
+    b.addEventListener("keydown", e => {
+      const i = sideTabs.indexOf(b);
+      const j = e.key === "ArrowRight" ? (i + 1) % sideTabs.length : e.key === "ArrowLeft" ? (i + sideTabs.length - 1) % sideTabs.length :
+                e.key === "Home" ? 0 : e.key === "End" ? sideTabs.length - 1 : -1;
+      if(j < 0) return;
+      e.preventDefault(); sideTabs[j].focus(); sideTabs[j].click();
+    });
     b.onclick = () => {
-      $$("#side-tabs .stab").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+      $$("#side-tabs .stab").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); x.tabIndex = x === b ? 0 : -1; });
       $("#p-side").dataset.side = b.dataset.s;
+      setFold(false);
     };
   });
+  $("#side-fold").onclick = () => setFold(!$("#p-side").classList.contains("fold"));
   $$("#cred-tabs .tg").forEach(b => {
     b.onclick = () => {
       $$("#cred-tabs .tg").forEach(x => x.classList.toggle("on", x === b));
@@ -3293,8 +4126,12 @@ function renderEvidence(d){
     nfmt(a.hits || 0) + " events</span></h4>" + (evs.length ? evs.map(e => {
     const what = e.what || ((e.user != null || e.pass != null)
       ? (e.user == null ? "" : e.user) + ":" + (e.pass == null ? "" : e.pass) : "connection");
+    const tagged = e.honey ? '<span class="ev-reuse" title="' + esc(e.honey) + '">used a planted secret</span>' : "";
+    const subs = (e.persist || []).map(p => '<span class="ev-sub2">' + esc(p.kind) + ": " + esc(p.what) + "</span>").concat(
+      (e.fetch || []).map(f => '<span class="ev-sub2">' + esc(f.tool) + " " + esc(f.url) + (f.file ? " to " + esc(f.file) : "") + "</span>")).concat(
+      e.loader ? ['<span class="ev-sub2">' + esc(e.loader) + "</span>"] : []).join("");
     return '<div class="evrow"><span class="t d">' + esc(stamp(e.ts)) + '</span><span class="p d" style="color:' +
-      esc(cOf(e.proto)) + '">' + esc(e.proto) + '</span><span class="w">' + esc(what) + "</span></div>";
+      esc(cOf(e.proto)) + '">' + esc(e.proto) + '</span><span class="w">' + esc(what) + tagged + subs + "</span></div>";
   }).join("") : '<div class="blank">Nothing recorded.</div>');
 
   if((d.credentials || []).length)
@@ -3323,9 +4160,9 @@ function renderEvidence(d){
   html += '<div class="ev-foot"><span class="ev-acts" style="justify-content:flex-start">' +
     '<button class="pact" id="ev-addr" data-glyph="&#10697;">copy address</button>' +
     '<button class="pact" id="ev-rule" data-glyph="&#10697;">copy block rule</button>' +
-    '<a class="pact" href="/ip/' + encodeURIComponent(d.ip) + '" target="_blank" rel="noopener" data-glyph="&nearr;">address page</a>' +
+    (d.vkey ? '<a class="pact" href="/ip/' + encodeURIComponent(d.vkey) + '" target="_blank" rel="noopener" data-glyph="&nearr;">address page</a>' : "") +
     '<a class="pact" href="/api/lookup?ip=' + encodeURIComponent(d.ip) + '" target="_blank" rel="noopener" data-glyph="&nearr;">download as JSON</a></span>' +
-    '<span class="ev-acts"><button class="pact" id="ev-copy" data-glyph="&#10697;">copy link</button>' +
+    '<span class="ev-acts">' + (d.vkey ? '<button class="pact" id="ev-copy" data-glyph="&#10697;">copy link</button>' : "") +
     '<button class="pact" id="ev-report" data-glyph="&#9873;">report a wrong entry</button></span></div>' +
     '<div class="ev-reportbox" id="ev-report-box" hidden></div>' +
     '<p class="fine" style="margin-top:10px;text-align:right">a score of 60 or more is shown in red</p>';
@@ -3343,10 +4180,10 @@ function renderEvidence(d){
   };
   copier("#ev-addr", d.ip);
   copier("#ev-rule", (d.ip.indexOf(":") >= 0 ? "nft add rule inet filter input ip6 saddr " : "nft add rule inet filter input ip saddr ") + d.ip + " drop");
-  $("#ev-copy").onclick = e => {
+  if($("#ev-copy")) $("#ev-copy").onclick = e => {
     const b = e.currentTarget, label = b.textContent;
     try{
-      navigator.clipboard.writeText(location.origin + "/ip/" + encodeURIComponent(d.ip)).then(() => {
+      navigator.clipboard.writeText(location.origin + "/ip/" + encodeURIComponent(d.vkey)).then(() => {
         b.textContent = "copied"; setTimeout(() => { b.textContent = label; }, 1400);
       }, () => {});
     }catch(err){}
@@ -3548,12 +4385,330 @@ function loadHeatmap(days){
     const flat = byHour.length && Math.min(...byHour) / Math.max(...byHour) > 0.45;
     $("#hm-note").textContent = total ? nfmt(total) + " connections from attacking hosts in " + days + " days. " +
       "Busiest hour " + String(peakHr).padStart(2, "0") + ":00 UTC, quietest " + String(lowHr).padStart(2, "0") + ":00. " +
-      (flat ? "The hours are close to even, which is what automated scanning looks like: nobody is at a keyboard." :
+      (flat ? "The hours are close to even, which is typical of automated scanning." :
         "The hours are uneven, so part of this traffic follows somebody's working day.") +
       (wkend / 2 < wkday * 0.7 ? " Weekends are quieter than weekdays." : "") : "No data for that window.";
   }).catch(() => { $("#hm-note").textContent = "Could not load the heatmap."; });
 }
 $$("#hm-range .tg").forEach(b => { b.onclick = () => loadHeatmap(Number(b.dataset.d)); });
+
+// The vulnerability in focus (/api/spotlight). The server counts it from the stored events; the page
+// only draws what comes back, and says "waiting" while the numbers are still zero.
+const SPOT_WATCH = {HTTP: "Web", IIS: "Windows web server", CAM: "IP camera", ROUTER: "Router", MCP: "AI tool server", LLM: "AI model server", CLOUD: "Cloud APIs"};
+let SPOT = null, SPOT_AT = 0, SPOT_SEEN = null;     // last answer, when it came, and the rows already drawn
+const dur = s => {
+  s = Math.max(0, Math.round(s));
+  if(s < 60) return s + "s";
+  const m = Math.floor(s / 60);
+  if(m < 60) return m + "m " + String(s % 60).padStart(2, "0") + "s";
+  const h = Math.floor(m / 60);
+  return h < 48 ? h + "h " + String(m % 60).padStart(2, "0") + "m" : Math.floor(h / 24) + "d " + (h % 24) + "h";
+};
+// The clock on the card: counts up between refreshes, so the page is visibly alive.
+function tickSpot(){
+  if(!SPOT || !SPOT.active) return;
+  const el = $("#spot-since");
+  if(!SPOT.last_ts){ el.textContent = "none yet"; return; }
+  el.textContent = dur(SPOT.now - SPOT.last_ts + (Date.now() - SPOT_AT) / 1000);
+}
+function paintFeed(d){
+  const box = $("#spot-feed"), rows = d.recent || [];
+  if(!rows.length){
+    box.innerHTML = '<div class="sf-none">Nothing yet. An attempt will appear here within seconds of landing, with where it came from and what it carried.</div>';
+    SPOT_SEEN = new Set();
+    return;
+  }
+  const label = Object.fromEntries((d.anatomy || []).map(a => [a.sign, a.label]));
+  const keys = rows.map(r => r.ts + "/" + r.ip);
+  box.innerHTML = rows.map((r, i) => {
+    const fresh = SPOT_SEEN && !SPOT_SEEN.has(keys[i]);
+    const builds = r.nbuilds > 1 ? "tried " + r.nbuilds + " Windows builds" : (r.builds[0] ? r.builds[0] : "");
+    const chips = (r.n > 1 ? '<span class="chip x">' + nfmt(r.n) + " requests in " + dur(r.ts - r.first_ts || 1) + "</span>" : "") +
+      r.signs.map(s => '<span class="chip">' + esc(label[s] || s) + "</span>").join("") +
+      r.intents.map(s => '<span class="chip i">' + esc(s) + "</span>").join("") +
+      (builds ? '<span class="chip i">' + esc(builds) + "</span>" : "") +
+      r.commands.map(c => '<span class="chip cmd" title="Sent in a request header. Shown defanged and never run.">' + esc(c) + "</span>").join("");
+    return '<div class="sf-row' + (fresh ? " new" : "") + '"><span class="t">' + esc(stamp(r.ts).slice(5)) + "</span>" +
+      "<span>" + flag(r.iso) + " " + esc(r.country) + "</span>" +
+      "<span>" + (r.vkey ? '<a href="/ip/' + encodeURIComponent(r.vkey) + '">' + esc(r.ip) + "</a>" : esc(r.ip)) + '<span class="n"> ' + esc(r.isp) + "</span></span>" +
+      '<span class="chips">' + (chips || '<span class="chip i">request only</span>') +
+      (r.path_len ? '<span class="chip i">' + nfmt(r.path_len) + " chars</span>" : "") + "</span></div>";
+  }).join("");
+  SPOT_SEEN = new Set(keys);
+}
+function paintSpotlight(d){
+  const card = $("#spot"), ban = $("#spot-ban");
+  if(!d || !d.active){ SPOT = null; card.hidden = true; ban.hidden = true; return; }
+  SPOT = d; SPOT_AT = Date.now();
+  card.hidden = false;
+  card.classList.toggle("hit", (d.attempts_24h || 0) > 0);
+  const pill = !d.attempts ? "Armed · waiting" : d.attempts_24h ? "Active, last 24 h" : "Seen before · quiet now";
+  $("#spot-pill").textContent = pill;
+  $("#spot-name").textContent = d.name;
+  $("#spot-cve").textContent = [d.cve, d.disclosed ? "patched " + d.disclosed : ""].filter(Boolean).join(" · ");
+  $("#spot-sum").textContent = d.summary || "";
+  $("#spot-n").textContent = nfmt(d.attempts);
+  $("#spot-h").textContent = nfmt(d.hosts);
+  $("#spot-n24").textContent = nfmt(d.attempts_24h);
+  $("#spot-pr").textContent = nfmt(d.probes_24h ? d.probes_24h.attempts : 0);
+  $("#spot-first").textContent = d.first_ts ? stamp(d.first_ts) : "none";
+  $("#spot-first-l").textContent = d.first_ts ? "first seen, UTC" : "first seen";
+  tickSpot();
+  const watching = (d.watching || []).map(p => SPOT_WATCH[p] || p);
+  $("#spot-watch").textContent = watching.length ? "Watching with: " + watching.join(", ") : "No web decoy is running.";
+  $("#spot-refs").innerHTML = (d.refs || []).map(r =>
+    '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.host) + "</a>").join("");
+  const bars = (id, arr, what) => {
+    const top = Math.max(1, ...arr);
+    $(id).innerHTML = arr.map((n, i) =>
+      '<i class="' + (n ? "" : "z") + '" title="' + nfmt(n) + " " + what + (n === 1 ? "" : "s") + ", " +
+      (arr.length - 1 - i) + ' h ago" style="height:' + (n ? Math.max(8, Math.round(100 * n / top)) : 3) + '%"></i>').join("");
+    $(id).setAttribute("aria-label", what + "s per hour, last " + arr.length + " hours");
+  };
+  bars("#spot-chart", d.hourly || [], "attempt");
+  bars("#spot-pchart", d.probe_hourly || [], "IIS probe");
+  $("#spot-anat").innerHTML = (d.anatomy || []).map(a =>
+    '<div class="' + (a.n ? "on" : "") + '"><b>' + esc(a.label) + "<em>" + (a.n ? nfmt(a.n) + " seen" : "not yet") + "</em></b><p>" +
+    esc(a.what) + "</p></div>").join("");
+  paintFeed(d);
+  $("#spot-n-l").textContent = d.bursts && d.bursts !== d.attempts
+    ? "requests, in " + nfmt(d.bursts) + " burst" + (d.bursts === 1 ? "" : "s") : "attempts since disclosure";
+  const cmds = d.commands || [];
+  $("#spot-cmds-wrap").hidden = !cmds.length;
+  $("#spot-cmds").innerHTML = cmds.map(c =>
+    '<div class="sf-row cm"><span class="t">' + nfmt(c.n) + "&times;</span><code>" + esc(c.cmd) + '</code><span class="n">' +
+    (c.new ? '<b class="newc">new today</b> ' : "") + nfmt(c.hosts) + (c.hosts === 1 ? " host" : " hosts") + "</span></div>").join("");
+  const acts = d.actors || [];
+  $("#spot-actors-wrap").hidden = !acts.length;
+  const every = s => !s ? "" : s < 5400 ? "about every " + Math.max(1, Math.round(s / 60)) + " min" : "about every " + Math.round(s / 3600) + " h";
+  $("#spot-actors").innerHTML = acts.map(a =>
+    '<div class="sf-row ac"><span class="t">' + nfmt(a.n) + "&times;</span><span>" + flag(a.iso) + " " + esc(a.country) + " " +
+    (a.vkey ? '<a href="/ip/' + encodeURIComponent(a.vkey) + '">' + esc(a.ip) + "</a>" : esc(a.ip)) + '<span class="n"> ' + esc(a.isp) + "</span></span>" +
+    '<span class="chips"><span class="chip x">' + nfmt(a.bursts) + (a.bursts === 1 ? " visit" : " visits") + "</span>" +
+    (every(a.every) ? '<span class="chip i">' + every(a.every) + "</span>" : "") +
+    (a.nbuilds > 1 ? '<span class="chip i">' + a.nbuilds + " Windows builds" + (a.fp ? " &middot; tool " + esc(a.fp) : "") + "</span>" : "") +
+    (a.commands ? '<span class="chip cmd">' + nfmt(a.commands) + " commands</span>" : "") + "</span></div>").join("");
+  const links = (d.clusters || []).filter(c => c.hosts > 1 || c.self);
+  $("#spot-links").hidden = !links.length;
+  $("#spot-links").innerHTML = links.map(c =>
+    '<div class="sf-row cm"><span class="t">link</span><code>' + esc(c.payload) + '</code><span class="n">' + nfmt(c.hosts) +
+    (c.hosts === 1 ? " host" : " hosts") + " fetch from it" + (c.self ? ", and it is one of the attackers" : "") + "</span></div>").join("");
+  const wait = $("#spot-wait"), data = $("#spot-data");
+  if(!d.attempts){
+    wait.hidden = false; data.hidden = true;
+    wait.textContent = watching.length
+      ? "No attempt recorded yet. The first one will appear here as it arrives."
+      : "Nothing here can see it until a web decoy is switched on.";
+    paintStrip(d, watching);
+    return;
+  }
+  wait.hidden = true; data.hidden = false;
+  const row = (a, b) => '<div class="emrow"><span class="d" title="' + esc(a) + '">' + esc(a) + '</span><span class="d">' + esc(b) + "</span></div>";
+  $("#spot-intents").innerHTML = (d.intents || []).map(i => row(i.label, nfmt(i.hosts) + (i.hosts === 1 ? " host" : " hosts"))).join("") ||
+    '<div class="blank">Only the request itself so far, no commands.</div>';
+  $("#spot-where").innerHTML = (d.countries || []).slice(0, 5).map(c => row(c.country, nfmt(c.n))).join("") ||
+    '<div class="blank">No location yet.</div>';
+  $("#spot-drops").innerHTML = (d.droppers || []).slice(0, 5).map(x =>
+    row(x.url.replace(/^hxxps?:\/\//, ""), (x.family ? x.family + " · " : "") + nfmt(x.hosts) + (x.hosts === 1 ? " host" : " hosts"))).join("") ||
+    '<div class="blank">No download address yet. They are shown defanged and never fetched.</div>';
+  paintStrip(d, watching);
+}
+// The strip on Live. Same numbers as the card, drawn small: a radar, the name, one line of status, the
+// 24 h count and the last 24 hourly bars. Calm blue while waiting, red once something has landed.
+function paintStrip(d, watching){
+  const ban = $("#spot-ban");
+  // Remember whether the banner was showing, so the next load can keep its place free and not jump.
+  const on = !!(d && d.active);
+  document.documentElement.classList.toggle("had-spot", on);
+  try{ localStorage.setItem("uninvited.spot", on ? "1" : "0"); }catch(e){}
+  if(!on){ ban.hidden = true; return; }
+  const hit = (d.attempts_24h || 0) > 0, hourly = (d.hourly || []).slice(-24), top = Math.max(1, ...hourly);
+  const probes = d.probes_24h ? d.probes_24h.attempts : 0;
+  ban.hidden = false;
+  ban.classList.toggle("hit", hit);
+  const line = hit
+    ? nfmt(d.attempts_24h) + " attempt" + (d.attempts_24h === 1 ? "" : "s") + " from " + nfmt(d.hosts_24h) + " host" +
+      (d.hosts_24h === 1 ? "" : "s") + " in the last 24 hours"
+    : "Armed and watching" + (watching.length ? " with " + watching.join(", ") : "") +
+      (probes ? " · " + nfmt(probes) + " IIS probe" + (probes === 1 ? "" : "s") + " in 24 h" : "") + " · no attack yet";
+  ban.innerHTML =
+    '<span class="sb-radar" aria-hidden="true"></span><span class="sb-tag">In focus</span>' +
+    '<span class="sb-main"><b>' + esc(d.name) + "</b> " + esc(d.cve || "") + "<span>" + esc(line) + "</span></span>" +
+    '<span class="sb-bars" aria-hidden="true">' + hourly.map(n =>
+      '<i class="' + (n ? "on" : "") + '" style="height:' + (n ? Math.max(18, Math.round(100 * n / top)) : 8) + '%"></i>').join("") + "</span>" +
+    '<span class="sb-n"><b>' + nfmt(d.attempts_24h || 0) + "</b><span>24 h</span></span>" +
+    '<span class="sb-go" aria-hidden="true">&rarr;</span>';
+  ban.setAttribute("aria-label", d.name + ": " + line);
+}
+function loadSpotlight(){
+  return fetch("/api/spotlight").then(r => r.ok ? r.json() : Promise.reject()).then(paintSpotlight).catch(() => {});
+}
+
+// The pretend server's console: the latest intruder session typed out, or the last visit replayed.
+let pcChose = false;
+const pcSeen = new Set(); let pcFirst = true, pcQueue = [], pcBusy = false, pcSession = "";
+function pcPrompt(m, ln){
+  if(ln && ln.prompt) return '<span class="pc-pr">' + esc(ln.prompt) + "</span> ";
+  if(m.prompt) return '<span class="pc-pr">' + esc(m.prompt) + "</span> ";
+  return '<span class="pc-pr">' + esc((m.cwd || "c:").toUpperCase()) + "&gt;</span> ";
+}
+const PC_LEFT = {cron: "added a cron entry", user: "changed a user", key: "added an SSH key", unit: "changed a service", mode: "changed a file mode"};
+const pcLeft = p => (PC_LEFT[p.kind] || p.kind) + ": " + p.what;
+function pcAdd(body, ln, m, animate){
+  const row = document.createElement("div");
+  const out = ln.out ? '<div class="pc-out' + (ln.honey ? " pc-honey" : "") + '">' + esc(ln.out.replace(/\r/g, "")) + "</div>" : "";
+  if(ln.stager){ row.innerHTML = '<div class="pc-note">' + esc(ln.out) + "</div>"; body.appendChild(row); return Promise.resolve(); }
+  if(ln.check){ row.innerHTML = '<div class="pc-note">' + (ln.out.indexOf('login accepted') === 0 ? 'logged in: ' + esc(ln.out.slice(16)) : 'check from the attacker: ' + esc(ln.out)) + "</div>"; body.appendChild(row); return Promise.resolve(); }
+  const cmd = document.createElement("span"); cmd.className = "pc-cmd";
+  row.innerHTML = pcPrompt(m, ln); row.appendChild(cmd); body.appendChild(row);
+  const left = (ln.persist || []).map(p => '<div class="pc-sub">' + esc(pcLeft(p)) + "</div>").concat(
+    (ln.fetch || []).map(f => '<div class="pc-sub">' + esc(f.tool) + " " + esc(f.url) + (f.file ? " to " + esc(f.file) : "") + "</div>")).join("");
+  const finish = () => {
+    cmd.textContent = ln.cmd; cmd.classList.remove("pc-caret");
+    if(ln.reuse) cmd.insertAdjacentHTML("afterend", '<span class="pc-reuse" title="' + esc(ln.reuse) + '">used a planted secret</span>');
+    row.insertAdjacentHTML("beforeend", left + out); body.scrollTop = body.scrollHeight;
+  };
+  if(!animate || matchMedia("(prefers-reduced-motion:reduce)").matches){ finish(); return Promise.resolve(); }
+  cmd.classList.add("pc-caret");
+  return new Promise(done => {
+    let i = 0;
+    const step = () => {
+      cmd.textContent = ln.cmd.slice(0, ++i); body.scrollTop = body.scrollHeight;
+      if(i < ln.cmd.length) setTimeout(step, 35); else setTimeout(() => { finish(); done(); }, 350);
+    };
+    step();
+  });
+}
+function pcDrain(body, m){
+  if(pcBusy) return; pcBusy = true;
+  const next = () => {
+    const ln = pcQueue.shift();
+    if(!ln){ pcBusy = false; return; }
+    pcAdd(body, ln, m, true).then(next);
+  };
+  next();
+}
+let shellWas = null;
+function paintScreen(d){
+  const box = $("#pc");
+  if(!d || !d.armed){ box.hidden = true; return; }
+  box.hidden = false;
+  const st = d.session && d.session.stager;                    // a loader: the exploit fetches a program, so nobody types
+  const typed = d.commands > 0 || !!st;                        // has anyone really typed a command, or run a loader, yet
+  const s = typed && d.session && d.session.lines.length ? d.session : null;   // a visit with nothing to show is not a console
+  const live = d.state === "live" && !!s, body = $("#pc-body"), m = d.machine;
+  const nCmd = s ? s.lines.filter(l => !l.stager && !l.check).length : 0;     // typed commands only, not the login line
+  if(live && !pcChose) box.classList.remove("min");           // open by itself when someone is on it, unless they closed it
+  box.classList.toggle("live", live);
+  $("#pc-state").textContent = live ? (nCmd ? "Intruder connected" : st ? "Loader attempts in progress" : "Connected, no commands yet") : (s ? "Idle: last visit replayed" : "Waiting for an intruder");
+  $("#pc-title").textContent = m.host + " (decoy)";
+  if(shellWas !== live){
+    if(shellWas !== null || live) $("#shell-say").textContent = live ? "An intruder connected to the decoy shell" : "The decoy shell session ended";
+    shellWas = live;
+  }
+  SHELL_IP = live ? s.ip : null;
+  SHELL_LAST = live && s.lines.length ? s.lines[s.lines.length - 1].ts : 0;
+  if(SHELL_IP) kickPing();
+  const id = s ? s.ip + "@" + s.first_ts : "";
+  if(id !== pcSession){ pcSession = id; body.innerHTML = ""; pcSeen.clear(); pcQueue = []; pcFirst = true; }
+  if(!s){
+    if(!body.children.length) body.innerHTML = '<div class="pc-note">Nobody has typed a command on these machines yet. They are decoys. An attacker who exploits the IIS decoy, or logs in over Telnet or SSH with a guessed password, gets a prompt. The visitors are real; the answers are invented and nothing they type is run. When one types, it appears here.</div>';
+    $("#pc-foot").textContent = d.sessions ? nfmt(d.sessions) + " visit" + (d.sessions === 1 ? "" : "s") + " so far, none has typed a command yet." : "Waiting for an intruder.";
+    return;
+  }
+  for(const ln of s.lines){
+    const key = ln.ts + "|" + ln.cmd + "|" + ln.out.length;
+    if(pcSeen.has(key)) continue;
+    pcSeen.add(key);
+    if(pcFirst) pcAdd(body, ln, m, false); else pcQueue.push(ln);
+  }
+  pcFirst = false;
+  pcDrain(body, m);
+  $("#pc-foot").textContent = (live ? "Now: " : "Last: ") + s.ip + " (" + s.country + "), " + nCmd +
+    " command" + (nCmd === 1 ? "" : "s") + (st ? ", " + nfmt(s.requests) + " exploit request" + (s.requests === 1 ? "" : "s") : "") +
+    ". " + nfmt(d.sessions) + " session" + (d.sessions === 1 ? "" : "s") + " so far" +
+    (d.honey ? ", " + d.honey + " decoy secret" + (d.honey === 1 ? "" : "s") + " taken" : "") + ". The visitor and the commands are real. The machine is a decoy.";
+}
+(function(){
+  const box = $("#pc");
+  let min = true;                                              // a quiet chip until someone is on it
+  try{ const v = localStorage.getItem("uninvited.pcMin"); if(v !== null){ min = v === "1"; pcChose = true; } }catch(e){}
+  box.classList.toggle("min", min);
+  box.querySelector(".pc-bar").addEventListener("click", () => {
+    pcChose = true;
+    const m = box.classList.toggle("min");
+    try{ localStorage.setItem("uninvited.pcMin", m ? "1" : "0"); }catch(e){}
+    $("#pc-body").scrollTop = 1e9;
+  });
+})();
+// The two sheets (a list, the port check) behave as dialogs: announced as one, focus moves in
+// to the Close button and goes back to whatever opened them.
+(function(){
+  [["#listview", "#list-close", "#list-title"], ["#probe", "#probe-close", null]].forEach(([sel, closeSel, titleSel]) => {
+    const box = $(sel), closeBtn = $(closeSel), sheet = box && box.querySelector(".sheet");
+    if(!box || !closeBtn || !sheet) return;
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    const title = titleSel ? $(titleSel) : sheet.querySelector(".sheet-head > span");
+    if(title){ if(!title.id) title.id = sel.slice(1) + "-t"; sheet.setAttribute("aria-labelledby", title.id); }
+    let from = null;
+    new MutationObserver(() => {
+      if(!box.hidden){ from = document.activeElement; closeBtn.focus(); }
+      else if(from){ try{ from.focus(); }catch(e){} from = null; }
+    }).observe(box, {attributes: true, attributeFilter: ["hidden"]});
+  });
+})();
+// On a phone the tab row scrolls sideways. A soft fade on the side that has more says so.
+(function(){
+  const t = $("#tabs");
+  if(!t) return;
+  const edge = () => {
+    t.classList.toggle("more-r", t.scrollWidth - t.clientWidth - t.scrollLeft > 4);
+    t.classList.toggle("more-l", t.scrollLeft > 4);
+  };
+  t.addEventListener("scroll", edge, {passive: true});
+  window.addEventListener("resize", edge);
+  edge();
+})();
+function paintFunnel(d){
+  const box = $("#cards3");
+  if(!d || !d.steps || !d.steps.length){ box.innerHTML = ""; return; }
+  // Three of the four filters, in plain words: everything, a real exploit, a command typed on the decoy.
+  const by = {}; d.steps.forEach(s => { by[s.key] = s; });
+  const cards = [
+    ["", by.all, "connections in the last 24 hours", "from "],
+    ["x", by.exploit, "tried a named exploit", "from "],
+    ["s", by.shell, "ran a command on the decoy", "from "],
+  ];
+  box.innerHTML = cards.map(([cls, s, label, from]) => !s ? "" :
+    '<div class="c3 ' + cls + '"><span class="n">' + nfmt(s.events) + '</span><span class="l">' + esc(label) +
+    '</span><span class="h">' + from + nfmt(s.hosts) + (s.hosts === 1 ? " host" : " hosts") + "</span></div>").join("");
+}
+(function(){
+  const btn = $("#t-more"), menu = $("#more-menu");
+  const set = open => { menu.hidden = !open; btn.setAttribute("aria-expanded", open ? "true" : "false"); };
+  btn.addEventListener("click", e => { e.stopPropagation(); set(menu.hidden); });
+  document.addEventListener("click", e => { if(!menu.hidden && !menu.contains(e.target)) set(false); });
+  document.addEventListener("keydown", e => { if(e.key === "Escape" && !menu.hidden){ set(false); btn.focus(); } });
+  menu.addEventListener("click", e => { if(e.target.closest("button,a")) set(false); });
+})();
+function loadFunnel(){
+  return fetch("/api/funnel").then(r => r.ok ? r.json() : Promise.reject()).then(paintFunnel).catch(() => {});
+}
+function setFold(fold){
+  $("#p-side").classList.toggle("fold", fold);
+  $("#side-fold").setAttribute("aria-expanded", fold ? "false" : "true");
+}
+// A command typed on a pretend machine arrives on the socket as an ordinary event. Redraw the console from it
+// a moment later, once the burst has settled, instead of waiting for the next poll.
+let screenSoon = 0;
+function screenNow(){
+  if(screenSoon || document.hidden) return;
+  screenSoon = setTimeout(() => { screenSoon = 0; loadScreen(); }, 700);
+}
+function loadScreen(){
+  return fetch("/api/screen?t=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.json() : Promise.reject()).then(paintScreen).catch(() => {});
+}
 
 function loadEmerging(){
   fetch("/api/emerging?days=7").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
@@ -3623,7 +4778,7 @@ $("#pw-form").addEventListener("submit", e => {
 let SVC_HOURS = 24;
 const SVC_GROUPS = [["Telnet", ["TNET"], "TNET"], ["SSH", ["SSH"], "SSH"], ["RDP", ["RDP"], "RDP"],
   ["Web", ["HTTP"], "HTTP"], ["Mail", ["SMTP"], "SMTP"], ["Industrial", ["MODBUS", "S7", "ENIP", "DNP3"], "MODBUS"],
-  ["Devices", ["CAM", "ROUTER"], "CAM"], ["AI tools", ["MCP"], "MCP"], ["Other", ["FTP", "SMB", "SIP"], "SMB"]];
+  ["Windows web", ["IIS"], "IIS"], ["Devices", ["CAM", "ROUTER"], "CAM"], ["AI tools", ["MCP", "LLM"], "MCP"], ["Cloud APIs", ["CLOUD", "PORTAL"], "CLOUD"], ["Databases", ["REDIS", "MONGO", "ES", "MYSQL", "PGSQL", "MSSQL"], "REDIS"], ["Other", ["FTP", "SMB", "SIP"], "SMB"]];
 
 function loadServices(hours){
   SVC_HOURS = hours;
@@ -3642,11 +4797,11 @@ function loadServices(hours){
     $("#svc-leg").innerHTML = rows.map(r => '<span><i style="background:' + esc(cOf(r.colour)) + '"></i>' + esc(r.name) +
       " <b>" + (pct(r.n) >= 1 ? Math.round(pct(r.n)) + "%" : "<1%") + "</b></span>").join("");
     const top = rows.slice().sort((a, b) => b.n - a.n);
-    const rare = (c.MODBUS || 0) + (c.S7 || 0) + (c.ENIP || 0) + (c.DNP3 || 0) + (c.CAM || 0) + (c.ROUTER || 0) + (c.MCP || 0);
+    const rare = (c.MODBUS || 0) + (c.S7 || 0) + (c.ENIP || 0) + (c.DNP3 || 0) + (c.CAM || 0) + (c.ROUTER || 0) + (c.MCP || 0) + (c.LLM || 0) + (c.CLOUD || 0) + (c.REDIS || 0) + (c.PORTAL || 0) + (c.VNC || 0) + (c.MQTT || 0) + (c.MONGO || 0) + (c.ES || 0) + (c.MYSQL || 0) + (c.PGSQL || 0) + (c.MSSQL || 0);
     $("#svc-sent").textContent = (top.length > 1 ? top[0].name + " and " + top[1].name + " take " +
       Math.round(pct(top[0].n + top[1].n)) + "% of the " + lab + ". " : "") +
-      (rare ? nfmt(rare) + " requests reached the industrial, camera and AI-tool decoys." :
-       "Nothing reached the industrial, camera or AI-tool decoys.");
+      (rare ? nfmt(rare) + " requests reached the industrial, camera, AI, cloud and database decoys." :
+       "Nothing reached the industrial, camera, AI, cloud or database decoys.");
   }).catch(() => {});
 }
 $$("#svc-range .tg").forEach(b => { b.onclick = () => loadServices(Number(b.dataset.h)); });
@@ -3674,7 +4829,7 @@ function buildBrief(idx){
   if(t) parts.push("The main technique is " + esc(TECH_NAMES[t[0]] || t[0]) + " (" + esc(t[0]) +
     "), used by <b>" + nfmt(t[1]) + "</b> hosts.");
   const net = (idx.networks_7d || [])[0], geo = (idx.countries_7d || [])[0];
-  if(net && geo) parts.push("Over the week, most hosts ran on <b>" + esc(net.network || "an unnamed network") +
+  if(net && geo) parts.push("Over the week, the largest source network was <b>" + esc(net.network || "an unnamed network") +
     "</b> (" + nfmt(net.count) + "), and the most common country was <b>" + esc(geo.country) +
     "</b> (" + nfmt(geo.count) + ").");
   const hit = (idx.cves_30d || [])[0];
@@ -4003,7 +5158,12 @@ function showView(name){
   }
   document.body.dataset.view = name;
   $$(".view").forEach(el => el.classList.toggle("on", el.id === "v-" + name));
-  $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.view === name));
+  $$("#tabs a").forEach(a => {
+    const on = a.dataset.view === name;
+    a.classList.toggle("on", on);
+    if(on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    if(on && a.scrollIntoView) a.scrollIntoView({block: "nearest", inline: "nearest"});   // on a phone the row scrolls
+  });
   document.title = TITLES[name];
   $("#v-" + name).scrollTop = 0;
   window.scrollTo(0, 0);
@@ -4088,15 +5248,24 @@ function applyInit(d){
   }
   S.boards     = d.boards || {};
   S.feed       = d.feed || [];
+  { const o = d.site && d.site.origin; HOME = o && typeof o.lat === "number" && typeof o.lng === "number" ? {lat: o.lat, lng: o.lng} : null; }
   if(d.split)     { S.split = d.split; }
   if(d.offenders) { S.offenders = d.offenders; drawOffenders(); }
   paintProtoUI();
   $("#host").textContent = "live";
   paintHead(); drawFeed(); drawBoards(); reseedDots();
-  loadChart(); loadExtras(); loadLook();
-  fetch("/api/feed?proto=ALL&limit=300").then(r => r.json())
-    .then(d => { if(d.feed && d.feed.length > S.feed.length){ S.feed = d.feed; drawFeed(); reseedDots(); } }).catch(() => {});
+  // The first init, or one more than 45 s after the last full load, fetches everything. A quick
+  // reconnect only redraws from the init payload, so a restart does not make every client reload.
+  const now = Date.now();
+  if(!lastFull || now - lastFull > 45000){
+    lastFull = now;
+    loadChart(); loadExtras(); loadLook();
+    const have = S.feed.length;
+    if(have < MAX_FEED && have < S.total) fetch("/api/feed?proto=ALL&limit=300").then(r => r.json())
+      .then(d => { if(d.feed && d.feed.length > S.feed.length){ S.feed = d.feed; drawFeed(); reseedDots(); } }).catch(() => {});
+  }
 }
+let lastFull = 0, lastEvent = Date.now();
 
 // The header cursor knocks twice when something arrives. Rate limited, so a
 // burst of scanners is a steady tap rather than a strobe.
@@ -4121,23 +5290,40 @@ function onKnock(k){
   paintHead();
 }
 
-let ws = null, backoff = 0;
+let ws = null, attempt = 0, retryTimer = 0;
+
+// "live", then a calm "updated 40 s ago" once nothing has arrived for a while.
+function paintStatus(){
+  if(!ws || ws.readyState !== 1) return;
+  const age = Math.round((Date.now() - lastEvent) / 1000);
+  $("#host").textContent = age < 20 ? "live" : "live, updated " + (age < 90 ? age + " s" : Math.round(age / 60) + " min") + " ago";
+}
 
 function connect(){
+  clearTimeout(retryTimer); retryTimer = 0;
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(proto + "://" + location.host + "/ws");
-  ws.onopen = () => { backoff = 0; $("#beacon").classList.add("up"); };
+  ws.onopen = () => { attempt = 0; $("#beacon").classList.add("up"); };
   ws.onmessage = ev => {
+    lastEvent = Date.now();
     let msg;
     try{ msg = JSON.parse(ev.data); }catch(e){ return; }
     if(msg.type === "init") applyInit(msg.data);
-    else if(msg.type === "knock") onKnock(msg.data);
+    else if(msg.type === "knock"){
+      onKnock(msg.data);
+      if(msg.data && ["IIS", "TNET", "SSH"].includes(msg.data.proto)) screenNow();
+    }
   };
   ws.onclose = () => {
     $("#beacon").classList.remove("up");
     $("#host").textContent = "reconnecting";
-    backoff = Math.min(backoff + 1, 6);
-    setTimeout(connect, backoff * 1000);
+    // Exponential from about 1 s to a 30 s cap, with jitter, so a server restart does not
+    // bring every client back in the same second.
+    const wait = Math.min(30000, 1000 * Math.pow(2, attempt)) * (0.5 + Math.random() * 0.5);
+    attempt += 1;
+    clearTimeout(retryTimer);
+    if(navigator.onLine === false){ $("#host").textContent = "offline"; return; }   // the online event reconnects
+    retryTimer = setTimeout(connect, wait);
   };
   ws.onerror = () => { try{ ws.close(); }catch(e){} };
 }
@@ -4260,14 +5446,38 @@ window.addEventListener("resize", () => {
   rsz = setTimeout(() => { sizeMap(); sizeChart(); layoutGutters(); }, 150);
 });
 
-setInterval(() => { $("#zulu").textContent = zulu(); }, 1000);
-setInterval(loadChart, 60000);
-setInterval(loadLook, 60000);
-setInterval(loadExtras, 45000);
-setInterval(paintMap, 2000);    // callouts fade over ~26s, so repaint to match
+// Every timer pauses while the tab is hidden or the browser is offline, and one refresh
+// runs when the tab comes back.
+const awake = () => !document.hidden && navigator.onLine !== false;
+const every = (fn, ms) => setInterval(() => { if(awake()) fn(); }, ms);
+every(() => { $("#zulu").textContent = zulu(); paintStatus(); }, 1000);
+every(loadChart, 60000);
+every(loadLook, 60000);
+every(loadExtras, 45000);
+every(loadSpotlight, 15000);   // the card and the strip are live
+every(loadScreen, 3000);
+every(loadFunnel, 30000);
+every(tickSpot, 1000);
+every(paintMap, 2000);    // callouts fade over ~26s, so repaint to match
+let hiddenAt = 0;
+function refreshAll(){
+  if(!awake()) return;
+  $("#zulu").textContent = zulu();
+  loadSpotlight(); loadScreen(); loadFunnel(); paintMap();
+  if(Date.now() - lastFull > 45000){ lastFull = Date.now(); loadChart(); loadLook(); loadExtras(); }
+  if(!ws || ws.readyState > 1){ attempt = 0; connect(); }
+}
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden){ hiddenAt = Date.now(); return; }
+  if(Date.now() - hiddenAt > 3000) refreshAll();
+});
+window.addEventListener("online", refreshAll);
 
 try{ if(localStorage.getItem("uninvited.intelSeen") === "1") $("#tab-dot").hidden = true; }catch(e){}
 showView(location.hash.slice(1));
+loadSpotlight();
+loadScreen();
+loadFunnel();
 restoreLayout();
 sizeMap();
 sizeChart();

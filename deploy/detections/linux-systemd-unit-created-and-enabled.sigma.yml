@@ -1,0 +1,33 @@
+title: Systemd unit written and enabled in one command line
+id: e2e05c17-3b61-4c23-b58b-d579195a3cab
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py) accepts a unit file written under
+  /etc/systemd/system and a following systemctl enable, keeps the unit for the rest of a visit and writes it
+  down as a persistence record (nothing is started). Writing a unit and enabling it in the same command is
+  how a one-line installer survives a reboot. Written from what the decoy models, emulated and not run in a
+  real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1543.002
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  unit:
+    CommandLine|contains:
+      - '/etc/systemd/system/'
+      - '/lib/systemd/system/'
+  enable:
+    CommandLine|contains|all:
+      - 'systemctl'
+      - 'enable'
+  condition: unit and enable
+falsepositives:
+  - Installers and configuration management that create and enable a service.
+level: medium

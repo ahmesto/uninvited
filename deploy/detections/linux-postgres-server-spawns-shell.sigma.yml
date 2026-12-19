@@ -1,0 +1,44 @@
+title: PostgreSQL server process starts a shell outside its own archive commands
+id: ed9346b2-2f00-4a9f-b4dc-d4ba6cd751e9
+status: experimental
+description: >
+  Basis: the PostgreSQL decoy (uninvited/sqlcommon.py, dialect pg, behind pgpot.py) tags the statements that make
+  the server run a program: COPY to or from a program, a function in an untrusted procedural language, and a
+  newly created extension ("PostgreSQL Program Execution", "PostgreSQL Extension or Function Load"). On a real
+  server a superuser doing this makes the postgres process start sh. The same parent also starts shells for
+  archive_command, restore_command and similar settings, whose command lines carry the %p and %f
+  placeholders, so those are filtered. Written from what the decoy models, emulated and not run in a real
+  SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  postgres:
+    ParentImage|endswith: '/postgres'
+  shell:
+    Image|endswith:
+      - '/sh'
+      - '/bash'
+      - '/dash'
+  filter_archive:
+    CommandLine|contains:
+      - '%p'
+      - '%f'
+  condition: postgres and shell and not filter_archive
+falsepositives:
+  - COPY ... PROGRAM jobs that your ETL tooling runs on purpose, and ssl_passphrase_command or similar settings that call a script. Allow-list those command lines.
+  - Backup tools that run through the server and use none of the archive placeholders.
+level: medium
+fields:
+  - User
+  - ParentImage
+  - CommandLine

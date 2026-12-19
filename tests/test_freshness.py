@@ -155,7 +155,7 @@ class AtomTests(Base):
         self.deliver("198.51.100.7", self.URL)
         body = self.atom()
         self.assertIn('<ioc:indicator type="ipv4-addr">198.51.100.7</ioc:indicator>', body)
-        self.assertIn("/#ip=198.51.100.7", body)
+        self.assertIn("/ip/198.51.100.7", body)
         self.assertIn("from 198.51.100.7", body)
         self.assertNotIn("45.9.148.5/x", body)                  # the raw URL is not in it anywhere
         self.assertNotIn('type="url"', body)

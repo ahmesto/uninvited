@@ -94,6 +94,47 @@ class RuleTests(Base):
                 self.deliver("198.51.100.8", url, ago=30)
         self.assertEqual(self.listed(self.build(exclude=["45.9.148.77"])), [])
 
+    def test_a_url_carrying_a_hidden_or_excluded_address_is_never_listed(self):
+        """A loader URL can carry the victim's address (?ip=). When that is a hidden address, the
+        rest of its /24, an excluded address or a private one, the URL is left out of every list."""
+        carried = ["http://45.9.148.5:31340/u/ab12?ip=151.101.77.45",
+                   "http://45.9.148.6:31340/u/ab12?ip=151.101.77.9",
+                   "http://45.9.148.7/u/x?target=203.0.114.20",
+                   "http://45.9.148.8/u/x?ip=10.66.0.2",
+                   "http://45.9.148.9/u/x?ip=151%2E101%2E77%2E45"]
+        for url in carried:
+            self.deliver("198.51.100.7", url)
+            self.deliver("198.51.100.8", url, ago=30)
+        cache = FeedCache(self.db, exclude=["203.0.114.20"])
+        cache.hide(["151.101.77.45"])
+        cache.refresh()
+        for stem in urlfeed.WINDOWS:
+            self.assertEqual(self.listed(cache, stem), [], stem)
+            for ext in ("txt", "csv", "json"):
+                body = cache.files[f"{stem}.{ext}"].body
+                body = body.decode() if isinstance(body, bytes) else body
+                for bad in ("151.101.77", "151%2E101", "203.0.114.20", "10.66.0.2"):
+                    self.assertNotIn(bad, body, f"{stem}.{ext}")
+        self.assertEqual(cache.unconfirmed, [])
+
+    def test_a_url_carrying_an_ordinary_public_address_is_still_listed(self):
+        url = "http://45.9.148.5/u/x?cb=45.9.148.5"
+        self.deliver("198.51.100.7", url)
+        self.deliver("198.51.100.8", url, ago=30)
+        self.assertEqual(self.listed(self.build()), [url])
+
+    def test_hidden_addresses_and_their_networks_leave_the_attacker_lists(self):
+        for src in ("151.101.77.45", "151.101.77.9"):
+            for i in range(3):
+                k = Knock(proto="SSH", ip=src, port=22, ts=self.now - 60 * (i + 1))
+                self.store.record(k)
+        cache = FeedCache(self.db)
+        cache.hide(["151.101.77.45"])
+        cache.refresh()
+        for name, f in cache.files.items():
+            body = f.body.decode() if isinstance(f.body, bytes) else f.body
+            self.assertNotIn("151.101.77.", body, name)
+
     def test_a_named_host_is_listed_when_it_is_not_a_big_platform(self):
         self.deliver("198.51.100.7", "http://dropper.example.net/x.sh")
         self.deliver("198.51.100.8", "http://dropper.example.net/x.sh", ago=30)
@@ -228,3 +269,70 @@ class FileTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmbeddedAddressSpellings(unittest.TestCase):
+    """embedded_ok finds an address with a port after it, a letter or a dot beside it, or written as
+    IPv4-mapped IPv6 (stage80 QA)."""
+
+    HIDDEN = "151.101.77.45"
+
+    def ok(self, ip):
+        from uninvited.keys import private_address
+        return not private_address(ip) and not ip.startswith("151.101.77.")
+
+    def test_each_bypass_is_refused(self):
+        for url in ("http://45.95.169.53/load.sh?t=151.101.77.9:22", "http://45.95.169.53/l?t=10.66.0.2:8080",
+                    "http://45.95.169.53/bad.151.101.77.9.sh", "http://45.95.169.53/l?x=fe.151.101.77.9",
+                    "http://45.95.169.53/l?ip=151.101.77.9b", "http://45.95.169.53/l?ip=::ffff:151.101.77.9",
+                    "http://45.95.169.53/l?ip=151.101.77.45", "http://45.95.169.53/l?ip=10.66.0.2",
+                    "http://45.95.169.53/l?ip=151.101.77.45&port=22",
+                    "http://45.95.169.53/l?ip=151%2E101%2E77%2E9"):
+            self.assertFalse(urlfeed.embedded_ok(url, "45.95.169.53", self.ok), url)
+
+    def test_a_clean_url_and_its_own_host_pass(self):
+        self.assertTrue(urlfeed.embedded_ok("http://45.95.169.53/load.sh?ip=45.95.169.53:80", "45.95.169.53", self.ok))
+        self.assertTrue(urlfeed.embedded_ok("http://45.95.169.53/x86?v=1.2", "45.95.169.53", self.ok))
+
+    def test_shown_ok_checks_the_host_too(self):
+        from uninvited.redact import Scrubber
+        hide = Scrubber([self.HIDDEN])
+        self.assertFalse(urlfeed.shown_ok("http://151.101.77.9/hid.sh", "151.101.77.9", hide))
+        self.assertFalse(urlfeed.shown_ok("http://10.66.0.2/p.sh", "10.66.0.2", hide))
+        self.assertFalse(urlfeed.shown_ok("http://45.95.169.53/l?ip=151.101.77.177", "45.95.169.53", hide))
+        self.assertTrue(urlfeed.shown_ok("http://45.95.169.53/load.sh", "45.95.169.53", hide))
+
+
+class NotableAtomDroppers(Base):
+    """notable.atom names a dropper only under the URL rules of the lists (stage80 QA)."""
+
+    def test_hidden_private_and_neighbour_urls_never_reach_the_atom_feed(self):
+        bad = ["http://45.95.169.50/load.sh?ip=151.101.77.45", "http://45.95.169.51/load.sh?ip=151.101.77.9",
+               "http://45.95.169.52/load.sh?ip=10.66.0.2", "http://151.101.77.9/hid.sh",
+               "http://45.95.169.53/load.sh?t=151.101.77.9:22"]
+        for url in [*bad, "http://45.95.169.54/clean.sh"]:
+            for src in ("103.243.39.103", "103.243.39.104"):
+                self.deliver(src, url, ago=120)
+        cache = FeedCache(self.db)
+        cache.hide(["151.101.77.45"])
+        cache.refresh()
+        atom = cache.files["notable.atom"].body.decode()
+        self.assertNotIn("151[.]101[.]77", atom)
+        self.assertNotIn("151.101.77", atom)
+        self.assertNotIn("10[.]66[.]", atom)
+        self.assertNotIn("10.66.", atom)
+        self.assertIn("45[.]95[.]169[.]54/clean[.]sh", atom)
+        listed = self.listed(cache)
+        self.assertEqual(listed, ["http://45.95.169.54/clean.sh"])
+
+    def test_the_page_notables_drop_them_too(self):
+        from uninvited import notables
+        self.store.set_hidden(["151.101.77.45"])
+        for url in ("http://45.95.169.52/load.sh?ip=10.66.0.2", "http://151.101.77.9/hid.sh",
+                    "http://45.95.169.54/clean.sh"):
+            self.deliver("103.243.39.103", url, ago=120)
+        items = notables.notables(self.store, 1, self.now)
+        metas = " ".join(i["meta"] for i in items if i["kind"] == "dropper")
+        self.assertIn("45[.]95[.]169[.]54", metas)
+        self.assertNotIn("10[.]66", metas)
+        self.assertNotIn("151[.]101", metas)

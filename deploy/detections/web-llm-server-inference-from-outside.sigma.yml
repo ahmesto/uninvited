@@ -1,0 +1,45 @@
+title: Text generation or embedding request to an LLM server
+id: dede6baa-e90a-40b0-8603-355af927d810
+status: experimental
+description: >
+  Basis: the AI model server decoy (uninvited/llmpot.py) answers chat, completion and embedding requests with
+  canned text and records who asked, which model they wanted and whether the request looks like resale of
+  access, a jailbreak or an agent loop ("LLM Endpoint Abuse"). Running someone else's model for free is the
+  point of "LLMjacking"; an exposed server pays the compute bill. This rule only sees that a generation
+  request arrived, not what was asked, so it is a lead and not proof. Written from what the decoy models,
+  emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.impact
+  - attack.t1496
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: webserver
+detection:
+  inference:
+    cs-uri-stem:
+      - '/api/generate'
+      - '/api/chat'
+      - '/api/embed'
+      - '/api/embeddings'
+      - '/v1/chat/completions'
+      - '/v1/completions'
+      - '/v1/embeddings'
+      - '/completion'
+  post:
+    cs-method: 'POST'
+  condition: inference and post
+falsepositives:
+  - Your own applications and users, which is most of the traffic on a model server that is meant to be used. Add the addresses of your clients as a filter, and alert only on the rest.
+  - Health checks that send a one-token prompt.
+level: medium
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - cs-user-agent
+  - sc-status

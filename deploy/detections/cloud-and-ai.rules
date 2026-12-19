@@ -1,0 +1,34 @@
+# Exposed container, cloud and AI-server attacks for Suricata, from what the Uninvited decoys llmpot and cloudpot are
+# built to answer and record. Local sids 9000254 to 9000264.
+# Emulated and untested in Suricata: the tests only check the option syntax and run the content and pcre parts
+# against requests that the decoys themselves parse. Ports are the usual ones; the path rules use any port.
+# The Kubernetes API (6443) and the kubelet (10250) speak TLS, so these rules only help where you decrypt the
+# traffic or the port is plain. A double quote inside a pattern is written \x22 so the rule line stays well formed.
+
+# --- Docker Engine API over plain HTTP (2375).
+alert http any any -> $HOME_NET [2375,2376] (msg:"UNINVITED Docker Engine API container create"; flow:established,to_server; http.method; content:"POST"; http.uri; pcre:"/^\/(?:v1\.[0-9]{2}\/)?containers\/create(?:\?|$)/i"; classtype:attempted-admin; sid:9000254; rev:1; metadata:mitre_technique_id T1610;)
+
+alert http any any -> $HOME_NET [2375,2376] (msg:"UNINVITED Docker Engine API create with privileges or a host mount"; flow:established,to_server; http.method; content:"POST"; http.uri; pcre:"/^\/(?:v1\.[0-9]{2}\/)?containers\/create/i"; http.request_body; pcre:"/\x22Privileged\x22\s*:\s*true|\x22PidMode\x22\s*:\s*\x22host\x22|\x22Binds\x22\s*:\s*\[\s*\x22(?:\/|\/var\/run\/docker\.sock|\/run\/docker\.sock|\/etc|\/root)[:\/]/i"; classtype:attempted-admin; sid:9000255; rev:1; metadata:mitre_technique_id T1611;)
+
+alert http any any -> $HOME_NET [2375,2376] (msg:"UNINVITED Docker Engine API exec in a container"; flow:established,to_server; http.method; content:"POST"; http.uri; pcre:"/^\/(?:v1\.[0-9]{2}\/)?containers\/[0-9a-f]{12,64}\/exec(?:\?|$)/i"; classtype:attempted-admin; sid:9000256; rev:1; metadata:mitre_technique_id T1609;)
+
+# --- Kubelet (10250; the read-only port 10255 has no run or exec). Only visible when plain or decrypted.
+alert http any any -> $HOME_NET [10250,10255] (msg:"UNINVITED Kubelet API run, exec or attach request"; flow:established,to_server; http.uri; pcre:"/^\/(?:run|exec|attach|portForward|cri\/exec)\//i"; classtype:attempted-admin; sid:9000257; rev:1; metadata:mitre_technique_id T1609;)
+
+# --- Server-side request forgery aimed at the cloud metadata address, seen in a request to a web server.
+alert http any any -> $HOME_NET any (msg:"UNINVITED request names the cloud metadata address"; flow:established,to_server; http.uri; content:"169.254.169.254"; classtype:web-application-attack; sid:9000258; rev:1; metadata:mitre_technique_id T1552.005;)
+
+# --- Jenkins script console and the CLI endpoint of CVE-2024-23897.
+alert http any any -> $HOME_NET any (msg:"UNINVITED Jenkins script console submit"; flow:established,to_server; http.method; content:"POST"; http.uri; pcre:"/\/(?:script|scriptText)(?:\?|$)/i"; classtype:attempted-admin; sid:9000259; rev:1; metadata:mitre_technique_id T1190;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Jenkins CLI endpoint request"; flow:established,to_server; http.method; content:"POST"; http.uri; content:"/cli?remoting=false"; nocase; classtype:attempted-admin; sid:9000260; rev:1; metadata:mitre_technique_id T1190, cve 2024-23897;)
+
+# --- Ollama and other model servers: management calls, a pull from a registry that is not the default, discovery and
+# generation bursts.
+alert http any any -> $HOME_NET any (msg:"UNINVITED Ollama model management API called"; flow:established,to_server; http.method; content:"POST"; http.uri; pcre:"/^\/api\/(?:(?:pull|create|push|copy|delete)(?:\?|$)|blobs\/)/i"; classtype:attempted-admin; sid:9000261; rev:1; metadata:mitre_technique_id T1190;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED Ollama pull of a model from another registry"; flow:established,to_server; http.method; content:"POST"; http.uri; pcre:"/^\/api\/pull(?:\?|$)/i"; http.request_body; pcre:"/\x22(?:model|name)\x22\s*:\s*\x22[a-z0-9.-]+\.[a-z]{2,}(?::[0-9]{2,5})?\/[^\x22]+/i"; classtype:attempted-admin; sid:9000262; rev:1; metadata:mitre_technique_id T1105;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED model server discovery burst from one source"; flow:established,to_server; http.method; content:"GET"; http.uri; pcre:"/^\/(?:api\/(?:tags|version|ps)|v1\/models|props|slots)(?:\?|$)/i"; threshold:type both, track by_src, count 5, seconds 60; classtype:network-scan; sid:9000263; rev:1; metadata:mitre_technique_id T1595.002;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED model server generation burst from one source"; flow:established,to_server; http.method; content:"POST"; http.uri; pcre:"/^\/(?:api\/(?:generate|chat|embed|embeddings)|v1\/(?:chat\/)?(?:completions|embeddings)|completion)(?:\?|$)/i"; threshold:type both, track by_src, count 20, seconds 60; classtype:policy-violation; sid:9000264; rev:1; metadata:mitre_technique_id T1496;)

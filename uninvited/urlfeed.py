@@ -13,8 +13,9 @@ because anyone looked at what it serves, so the lists say what they know and no 
     against someone sending a request that names a legitimate address to get it blocked,
     which takes two sources instead of one. The second is the common botnet case, an
     infected device offering its own copy, which cannot be aimed at a third party.
-  * Never listed: a private or reserved address, anything under feed.exclude, and the
-    big platforms in intel.NEVER_DOMAINS.
+  * Never listed: a private or reserved address, anything under feed.exclude, the
+    big platforms in intel.NEVER_DOMAINS, and what droppers.not_a_download refuses (an
+    address-echo or test service, a name the shell never filled in, an address with no file).
   * confidence is 50 for one host, 65 for two, 80 for three and 95 for four or more,
     counted over every delivery, and file name hints at the malware family (a hint, not
     an identification).
@@ -26,11 +27,15 @@ from __future__ import annotations
 
 import csv
 import io
+import ipaddress
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import unquote
 
+from . import droppers
 from .core import iso_utc
 from .notables import defang
 from .textsafe import csv_cell
@@ -46,7 +51,80 @@ def confidence(sources: int) -> int:
     return min(95, 35 + 15 * max(1, sources))
 
 
-def read(con: sqlite3.Connection, now: int, host_ok: Callable[[str], bool]) -> list[dict[str, Any]]:
+_ADDRISH = re.compile(r"[0-9A-Fa-f:.]{7,}")
+# A dotted quad wherever it sits: after a letter, before a port, a letter or a dot.
+_QUAD = re.compile(r"(?<![0-9])(\d{1,3}(?:\.\d{1,3}){3})(?![0-9])")
+
+
+def _embedded(text: str) -> set[str]:
+    """Every address written in the text, in its canonical form (an IPv4 address written as IPv6
+    is the IPv4 one)."""
+    found: set[str] = set()
+    for quad in _QUAD.findall(text):
+        parts = [int(p) for p in quad.split(".")]
+        if all(p <= 255 for p in parts):
+            found.add(".".join(str(p) for p in parts))
+    for tok in _ADDRISH.findall(text):
+        if tok.count(":") < 2:
+            continue
+        core = tok.strip(".:")
+        cands = [tok, core]
+        if core.count(":") >= 2:
+            cands.append(core.rsplit(":", 1)[0])           # a trailing :port
+        for cand in cands:
+            try:
+                addr = ipaddress.ip_address(cand)
+            except ValueError:
+                continue
+            mapped = getattr(addr, "ipv4_mapped", None)
+            found.add(str(mapped or addr))
+            break
+    return found
+
+
+def embedded_ok(url: str, host: str, addr_ok: Callable[[str], bool] | None) -> bool:
+    """Every address written anywhere in the URL other than its host (a loader that carries the
+    victim's address as ?ip=, a path that names a target, an address with a port after it or a
+    letter beside it) must pass addr_ok. A URL naming a hidden, excluded or private address is never
+    published, in a list or defanged on a page."""
+    if addr_ok is None:
+        return True
+    text = url
+    for _ in range(3):
+        text = unquote(text)
+    text = text.replace("[.]", ".").replace("(.)", ".").replace("[:]", ":")
+    try:
+        own = str(ipaddress.ip_address(host))
+    except ValueError:
+        own = host
+    return all(addr == own or addr_ok(addr) for addr in _embedded(text))
+
+
+def shown_ok(url: str, host: str | None, hide=None) -> bool:
+    """May a page (an exploit's downloads, a notable, the spotlight) show this download URL, defanged?
+    The same rule the lists use for addresses: its host, when it is an address, and every address
+    written in it are outside private and reserved space and outside every hidden network. The row
+    is dropped, never labelled."""
+    from .keys import shown_address        # late: keys imports redact, which this module does not need
+
+    def addr_ok(addr: str) -> bool:
+        return shown_address(addr, hide) != ""
+
+    if droppers.not_a_download(str(url or "")):
+        return False
+    host = str(host or "")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        if not addr_ok(host):
+            return False
+    return embedded_ok(str(url or ""), host, addr_ok)
+
+
+def read(con: sqlite3.Connection, now: int, host_ok: Callable[[str], bool],
+         addr_ok: Callable[[str], bool] | None = None) -> list[dict[str, Any]]:
     """Every URL that passes the rules above and has not expired, strongest first."""
     rows: list[dict[str, Any]] = []
     since = max(now - 30 * 86400, now - TTL_DAYS * 86400)
@@ -58,6 +136,10 @@ def read(con: sqlite3.Connection, now: int, host_ok: Callable[[str], bool]) -> l
             continue
         n = len(sources)
         if not (r["self_hosted"] or n >= MIN_SOURCES) or not host_ok(r["host"]):
+            continue
+        if droppers.not_a_download(r["url"]):
+            continue
+        if not embedded_ok(r["url"], r["host"], addr_ok):
             continue
         rows.append({
             "url": r["url"], "host": r["host"], "port": r["port"], "scheme": r["scheme"],
@@ -75,7 +157,8 @@ UNCONFIRMED_MAX = 5
 
 
 def unconfirmed(con: sqlite3.Connection, now: int, host_ok: Callable[[str], bool],
-                sender_ok: Callable[[str], bool]) -> list[dict[str, Any]]:
+                sender_ok: Callable[[str], bool],
+                addr_ok: Callable[[str], bool] | None = None) -> list[dict[str, Any]]:
     """Download URLs from the last week that one host asked for and the rule has not confirmed,
     newest first, for the dashboard only. Defanged here, so the raw address never leaves."""
     out: list[dict[str, Any]] = []
@@ -85,7 +168,9 @@ def unconfirmed(con: sqlite3.Connection, now: int, host_ok: Callable[[str], bool
             sources = json.loads(r["sources"])
         except ValueError:
             continue
-        if len(sources) >= MIN_SOURCES or not host_ok(r["host"]):
+        if len(sources) >= MIN_SOURCES or not host_ok(r["host"]) or droppers.not_a_download(r["url"]):
+            continue
+        if not embedded_ok(r["url"], r["host"], addr_ok):
             continue
         sender = next((ip for ip in sources if sender_ok(ip)), None)
         out.append({"url": defang(r["url"]), "family_hint": r["family"], "sightings": r["hits"],

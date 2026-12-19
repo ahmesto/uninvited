@@ -38,8 +38,8 @@ The same confirmation protects the never-list (Googlebot, Bingbot, Applebot): a 
 address only when it resolves back.
 
 **Never listed, whatever they do:** private and shared address space, the big public resolvers, Cloudflare's published
-edge ranges, confirmed search crawlers, and anything under `feed.exclude` in the configuration (put your own address
-there). An attack from a Cloudflare address was sent through Cloudflare, and a site behind Cloudflare that blocked it
+edge ranges, confirmed search crawlers, and anything under `feed.exclude` or `dashboard.hide` in the configuration (put
+your own address there; a hidden address takes the rest of its /24, or /48 for IPv6, with it). An attack from a Cloudflare address was sent through Cloudflare, and a site behind Cloudflare that blocked it
 would cut off its own visitors. The site still shows those hosts; only the lists leave them out.
 
 ## 3. The score (0 to 100)
@@ -52,7 +52,7 @@ the trailing 30 days; persistence is the address's whole history with this honey
 | volume | 10 / 20 / 30 / 40 | 3 / 10 / 50 / 200 engaged events |
 | breadth | 10 / 20 | 2 / 3 or more different protocols engaged |
 | persistence | 5 / 10 / 20 | seen over 1 / 3 / 7 or more days |
-| exploits | 20 | at least one named exploit |
+| exploits | 20 | at least one named exploit, or one reuse of a secret planted on a decoy (the same 20, not added twice) |
 
 A *named* exploit is a request that matches a signature for a specific vulnerability or tool. Looking is not exploiting:
 proxy hunting, camera probing, MCP endpoint discovery, a TLS handshake sent to a web port and a plain `GET /` add nothing.
@@ -62,10 +62,12 @@ proxy hunting, camera probing, MCP endpoint discovery, a TLS handshake sent to a
 ## 4. Tags, techniques and expiry
 
 - **Tags** say what a host did in plain words (`ssh-bruteforce`, `telnet-bruteforce`, `rdp-scan`, `web-exploit`,
-  `malware-delivery`, `ics-write`, `camera-exploit`, `ai-endpoint-abuse`, `persistent`, `multi-service`, ...). The full list,
-  with meanings, is in `/feed/index.json` under `tag_meanings`.
-- **ATT&CK ids** come from the same evidence: T1110.001 for password guessing, T1110.003 for spraying (one or two
-  passwords across four or more usernames, three usernames per password or more), T1190 for an exploit, T1595.003 for
+  `malware-delivery`, `ics-write`, `camera-exploit`, `ai-endpoint-abuse`, `database-abuse`, `container-escape`,
+  `cryptojacking`, `persistent`, `multi-service`, ...). Two come from planted secrets: `stole-and-reused-secret` when a
+  host used a secret it took from a decoy, and `shared-stolen-secret` when the secret it used had been read by a
+  different address. The full list, with meanings, is in `/feed/index.json` under `tag_meanings`.
+- **ATT&CK ids** come from the same evidence: T1110.001 for password guessing, T1110.003 for spraying (four or more
+  usernames, and at least three usernames for every password tried), T1190 for an exploit, T1595.003 for
   hunting exposed files (.env, .git, backups), T1595.002 for checking for one product, T1105 for a download command,
   T1021.001 for RDP, T1595 for scanning, and the ATT&CK for ICS ids T1692.001, T0888, T0801, T0858 and T0843 for
   industrial protocol activity. Credential stuffing cannot be told apart from guessing on a honeypot, so it is not used.
@@ -76,7 +78,7 @@ proxy hunting, camera probing, MCP endpoint discovery, a TLS handshake sent to a
   server, so blocking it is low risk. A consumer ISP address can be shared or reassigned, so it leaves sooner and has a
   `collateral_risk` of `medium`.
 - **Expiry** (`expires`) is when the host leaves the lists: 7 days after its last attack for hosting, 3 for consumer
-  ISPs, 5 when unknown, 50% longer for high-score hosts.
+  ISPs, 5 when unknown, and about half as long again for a score of 60 or more (11, 5 and 8 days).
 - **Order**: score halved for every 3 days without an attack, so a strong host that went quiet sinks below an active one.
   The score itself does not change.
 
@@ -93,7 +95,8 @@ malware family (`family_hint`).
 A URL is listed when **two different hosts delivered it**, or the host that delivered it **is** the host it points at (the
 common botnet case: an infected device offering its own copy). One request therefore cannot get a legitimate address
 listed: that takes two sources, and the second rule cannot be aimed at a third party. Never listed: private and reserved
-addresses, `feed.exclude`, and the big platforms in `intel.NEVER_DOMAINS`. Confidence is 50 for one delivering host, 65 for
+addresses, `feed.exclude`, the big platforms in `intel.NEVER_DOMAINS`, address-echo and test services, an address with
+no file, and any URL that has an unlistable address written inside it. Confidence is 50 for one delivering host, 65 for
 two, 80 for three, 95 for four or more.
 
 ## 6. Measured accuracy
@@ -108,6 +111,8 @@ and the same for a week. On 2026-10-02:
 | a week ago (1,052) | 7 days | 26% |
 | and already on record 7+ days (101 and 251) | 24 hours and 7 days | 70% and 61% |
 
+These are the figures of that day. The current ones are in `/feed/index.json` under `precision`.
+
 Two honest readings. First, **persistence is the strong signal**: a host that has been around a week is far more likely
 to come back than one that just qualified, which is why `tag-persistent-7d` is the list to block from. Second, **these are
 floors**: one server sees a small slice of the internet, so a host that did not come back here may well have kept attacking
@@ -115,7 +120,7 @@ somewhere else. A single sensor cannot measure that, and the page says so.
 
 ## 7. What this cannot tell you
 
-- **One sensor.** The numbers describe what reached one server on one residential connection. They are not a census.
+- **One sensor.** The numbers describe what reached one server. They are not a census.
 - **Attackers rotate.** Many hosts are one-day wonders (rented VPS, compromised devices). The expiry exists for this.
 - **Shared addresses.** Carrier-grade NAT and consumer ISPs put many people behind one address.
 - **A listing is not an attribution.** Hosts that share a credential list or an SSH client fingerprint share *tooling*, not
@@ -137,5 +142,5 @@ WHERE ts >= strftime('%s','now') - 7*86400
 GROUP BY ip HAVING engaged >= 3 ORDER BY engaged DESC;
 ```
 
-The feed builder does exactly this (plus the exclusions above) every five minutes, from a read-only connection, so a slow
+The feed builder does this (plus the classification, the exclusions above and the expiry) every five minutes, from a read-only connection, so a slow
 rebuild never delays the honeypot.

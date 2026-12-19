@@ -54,7 +54,12 @@ class QuickstartConfigTests(unittest.TestCase):
                 "smb": ports[("SMB", "")], "sip": ports[("SIP", "")], "modbus": ports[("MODBUS", "")],
                 "s7": ports[("S7", "")], "enip": ports[("ENIP", "")], "dnp3": ports[("DNP3", "")],
                 "cam": ports[("CAM", "web")], "rtsp": ports[("CAM", "rtsp")], "router": ports[("ROUTER", "web")],
-                "tr069": ports[("ROUTER", "tr069")], "mcp": ports[("MCP", "")]}
+                "tr069": ports[("ROUTER", "tr069")], "mcp": ports[("MCP", "")], "iis": ports[("IIS", "")],
+                "llm": ports[("LLM", "")], "docker": ports[("CLOUD", "docker")], "redis": ports[("REDIS", "")],
+                "mongo": ports[("MONGO", "")], "es": ports[("ES", "")],
+                "vnc": ports[("VNC", "")], "mqtt": ports[("MQTT", "")],
+                "mysql": ports[("MYSQL", "")], "pgsql": ports[("PGSQL", "")], "mssql": ports[("MSSQL", "")],
+                "portal": ports[("PORTAL", "wordpress")]}
         self.assertEqual(try_it.PORTS, want)
 
 

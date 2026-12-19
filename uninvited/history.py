@@ -136,6 +136,22 @@ class ListHistory:
             for name in self.list_from:
                 self.list_from[name] = max(self.list_from[name], oldest)
 
+    def purge(self, drop) -> int:
+        """Forget every address `drop(ip)` is true for: from each list's members and from every
+        recorded change. Returns how many entries went. Used when an address joins dashboard.hide or
+        feed.exclude, so it is never sent again, not even as one that left a list."""
+        gone = 0
+        for name, members in self.members.items():
+            keep = {ip for ip in members if not drop(ip)}
+            gone += len(members) - len(keep)
+            self.members[name] = keep
+        before = len(self.changes)
+        self.changes = [c for c in self.changes if not drop(c[2])]
+        gone += before - len(self.changes)
+        if gone:
+            self._save()
+        return gone
+
     # --------------------------------------------------------------- query
 
     def known(self, name: str) -> bool:

@@ -8,7 +8,7 @@ from uninvited.identity import Identity
 
 ROOT = Path(__file__).resolve().parent.parent
 # The page as the reference deployment serves it: the placeholders filled in from its config.
-PAGE = Identity(site="dmz.ahmadmesto.com", owner="Ahmad Mesto", owner_title="Security Engineer",
+PAGE = Identity(site="uninvitedintel.com", owner="Ahmad Mesto", owner_title="Security Engineer",
                 owner_url="https://ahmadmesto.com").render((ROOT / "static" / "index.html").read_text(encoding="utf-8"))
 
 
@@ -204,11 +204,12 @@ class SectionTests(unittest.TestCase):
         nav = PAGE[PAGE.index('<nav id="tabs"'):]
         nav = nav[:nav.index("</nav>")]
         self.assertEqual([re.sub(r"<.*", "", a.split(">", 1)[1], flags=re.S).strip() for a in nav.split("<a ")[1:]], order)
-        for module in ("digest.py", "ippage.py"):
+        # /week (digest.py) links the shell's sections now: tests/test_full_addresses.py WeeklyCopy.
+        for module in ("ippage.py",):
             text = (ROOT / "uninvited" / module).read_text(encoding="utf-8")
-            served = text[text.index('<nav><a href="/#live">'):]
+            served = text[text.index('<nav><a href="/live#live">'):]
             served = served[:served.index("</nav>")]
-            self.assertEqual(re.findall(r">([A-Z ]+)</a>", served), [o.upper() for o in order], module)
+            self.assertEqual(re.findall(r">([A-Za-z ]+)</a>", served), order, module)
 
     def test_unconfirmed_urls_are_grey_defanged_by_the_server_and_open_the_sender(self):
         urls = PAGE[PAGE.index("function loadUrls()"):]
@@ -293,12 +294,13 @@ class SectionTests(unittest.TestCase):
             ok = (rest in subs[tab] or rest in aliases[tab] or href in ids or rest in ids)
             self.assertTrue(ok, f"#{href} points at nothing")
 
-    def test_the_credit_line_is_the_owners_choice(self):
-        """The footer carries one credit, the owner's, with the name and title from the config
-        (here "Security Engineer", never "IT/OT")."""
-        self.assertIn("Security Engineer</span>", PAGE)
+    def test_the_page_names_no_owner(self):
+        """The site publishes no owner credit: even with an owner in the config, the page never
+        carries the owner's name, title or site."""
+        self.assertNotIn("Designed and run by", PAGE)
+        self.assertNotIn("Ahmad Mesto", PAGE)
+        self.assertNotIn("ahmadmesto.com", PAGE)
         self.assertNotIn("IT/OT", PAGE)
-        self.assertEqual(PAGE.count("Designed and run by"), 1)
 
     def test_page_colours_and_sounds_match_the_servers_registry(self):
         """A protocol the server can run but the page does not know would show in the wrong
@@ -364,7 +366,12 @@ class SectionTests(unittest.TestCase):
     def test_no_em_dashes_in_the_new_copy(self):
         # Ahmad's rule for anything he publishes.
         for name in TABS:
-            self.assertNotIn("—", view(name), f"em dash in the {name} view")
+            self.assertNotIn("\u2014", view(name), f"em dash in the {name} view")
+
+
+    def test_incoming_list_collapses_repeats(self):
+        self.assertIn("function collapseRows", PAGE)
+        self.assertIn("GROUP_S = 60", PAGE)
 
 
 if __name__ == "__main__":

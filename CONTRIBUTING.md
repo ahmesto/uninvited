@@ -5,8 +5,9 @@ round trip.
 
 ## The ground rules
 
-1. **Nothing a client sends is ever executed, trusted or fetched.** A decoy records and refuses. See
-   [docs/DECOYS.md](docs/DECOYS.md) for the promises; the tests check them, and a change that weakens one will not be merged.
+1. **Nothing a client sends is ever executed, trusted or fetched.** A decoy records. Some let a weak login in and answer
+   with a pretend shell or database; nothing behind it is real. See [docs/DECOYS.md](docs/DECOYS.md) for the promises; the
+   tests check them, and a change that weakens one will not be merged.
 2. **Rules are tables and arithmetic, not models.** Classification, tags and scores live in `uninvited/intel.py` and the
    signature table in `uninvited/listeners.py`. A reader should be able to see why an address got a tag. No machine learning in
    the decision path.
@@ -25,7 +26,7 @@ round trip.
 ```
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-python -m unittest discover tests                    # about a minute and a half
+python -m unittest discover tests                    # several minutes
 python -m uninvited --demo                           # a local instance on loopback, knocked on once
 python -m uninvited --knock                          # knock on every decoy again
 ```
@@ -49,12 +50,15 @@ A decoy is a pure function from one parsed request to one canned reply (see `uni
 a listener that bounds everything (see `S7Listener`). Checklist:
 
 - Reads have a timeout, a frame count is capped, a looping scanner logs a limited number of reads.
-- Credentials are never accepted, writes are acknowledged and forgotten.
+- A decoy that accepts a login only ever opens a pretend session. What a visitor writes stays in memory for that visitor,
+  or is kept as capped bytes for the owner, and is never run or served.
 - Replies are small and fixed. No UDP unless you also rate limit it and never reply with more than you received.
 - It ships `enabled: false` in `config.example.yaml`.
+- The demo knows it: an entry in `config.quickstart.yaml` and `config.docker.yaml`, its port in `compose.yaml`, and a probe
+  in `PROBES` in `tools/try_it.py`.
 - Tests: the frame rules, the listener over a socket, a real independent client if one exists, a seed for
   `tests/test_fuzz.py`.
-- A protocol colour and label in `uninvited/core.py`, and the description text on the page shows only while the service runs.
+- The protocol in `PROTO_CAPS`, with a colour and a label, in `uninvited/core.py`, and the description text on the page shows only while the service runs.
 
 ## Changing what the feeds publish
 

@@ -7,7 +7,8 @@ short version: use a machine you can lose, on a network segment that cannot reac
 ## What you need
 
 - A small Linux machine or VM (2 vCPU and 2 GB of memory is plenty; a few hundred MB of disk per month at typical traffic
-  with the default 90 day retention).
+  with the default 90 day retention). Files visitors write are also kept, up to about 5 GB at the default caps
+  (`artifacts.max_bytes`, `artifacts.max_rows`); lower them on a small disk.
 - Python 3.12.
 - A network where you can forward ports to it and block everything else it might try to reach.
 - Optional: the free MaxMind GeoLite2 City and ASN databases for locations and network names. Without them the honeypot
@@ -30,7 +31,8 @@ sudo chgrp uninvited /etc/uninvited/config.yaml && sudo chmod 640 /etc/uninvited
 
 ## 2. Configure
 
-Start from `config.example.yaml`; every key is explained in it. The ones that matter:
+Start from `config.example.yaml`; the common keys are explained in it, and `python -m uninvited --check` names any key it
+does not know. The ones that matter:
 
 | Key | What it does |
 |---|---|
@@ -40,7 +42,14 @@ Start from `config.example.yaml`; every key is explained in it. The ones that ma
 | `site.url` | The public name of your instance. It goes in feed headers, links, robots.txt, the sitemap and the TAXII server. |
 | `site.security_contact` | Where to report a problem with your instance (`https://...` or `mailto:...`). Served as `/.well-known/security.txt`. Left out, that file is not served. |
 | `site.csp` | `report` while you check the browser console is clean, then `enforce`. |
-| `services` | One block per decoy. `enabled: false` turns one off. Industrial, camera, router and AI decoys ship off. |
+| `dashboard.own_networks` | Your own private networks (a VPN, the sensor's LAN). An address in one of them is never shown. |
+| `site.mask_passwords` | `true` masks captured passwords on the site. They are shown in full by default. |
+| `site.sensor` | The decoy server's city or region, for the globe on the home page. Optional, and never a home address. |
+| `services` | One block per decoy. `enabled: false` turns one off. SSH, Telnet, FTP, HTTP, SMTP, RDP, SMB and SIP ship on. Everything else (industrial, camera, router, AI, cloud, database, portal, VNC, MQTT, IIS) ships off. |
+| `shell.record`, `shell.reply_delay_ms` | How many typed shell commands are stored per address, and an optional pause before each Telnet reply. |
+| `artifacts.max_bytes`, `artifacts.max_rows` | How much is kept of the files visitors write: bytes per file, and how many files. |
+| `feeds.detections` | `true` publishes Sigma, Suricata and YARA files built from what the decoys recorded, under `/feed/detections/`. Off by default. |
+| `spotlight` | The vulnerability the site follows. This card is on by default with the values the code ships; `spotlight: {enabled: false}` removes it. |
 | `classify.rdns`, `classify.tor` | Turn off the reverse DNS lookups and the Tor exit list download if you want no outbound traffic from the process. Without reverse DNS, research scanners are only recognised by address range. |
 | `max_connections`, `retention_days` | The concurrent connection ceiling and how long raw events are kept. |
 | `demo` | Only in the demo configs: knock on every decoy once at start, so the dashboard has something to show. Leave it out. |
@@ -104,7 +113,7 @@ This is the control that matters. At your gateway:
 5. Exclude its forwards from any intrusion prevention or deep inspection on the gateway, or the gateway scrubs the traffic
    you are trying to collect.
 
-The reference deployment does this on a TP-Link Omada gateway with a dedicated VLAN. The idea is the same on any gateway.
+The reference deployment does this with a dedicated VLAN at its gateway. The idea is the same on any gateway.
 
 ## 5. Publish the dashboard (optional)
 
@@ -112,7 +121,7 @@ A Cloudflare tunnel to `http://127.0.0.1:8090` works well and keeps the dashboar
 nginx works too: proxy to `127.0.0.1:8090`, and pass the WebSocket upgrade for `/ws`. If you use a CDN, cache `/feed/*`, `/` and the favicon, never `/api/`, and never enable "ignore query
 string" for the feed rule: `/feed/changes/{list}?since=` depends on it.
 
-The dashboard needs each visitor's real address: the per-visitor limits and the "check your own ports" button depend on
+The dashboard needs each visitor's real address: the per-visitor limits and the "check your own ports" endpoint (`/api/portcheck`) depend on
 it. It believes the proxy on the same machine, so that proxy has to state the address itself and must not pass a
 visitor's own claim through. A Cloudflare tunnel does this by itself. With nginx, put this in the `location` that proxies
 to the dashboard:
@@ -128,14 +137,15 @@ visitor's address first (nginx: the `real_ip` module).
 
 ## 6. Keep it healthy
 
-- Update the operating system and the Python dependencies. A flaw in paramiko, FastAPI or uvicorn is reachable from the
-  internet.
+- Update the operating system and the Python dependencies. A flaw in paramiko, cryptography, FastAPI, uvicorn or
+  websockets is reachable from the internet.
 - `python3 /opt/uninvited/payloads.py --new 7` shows the raw web requests captured in the last week, owner only: that is where
   new exploits show up first.
 - `python3 /opt/uninvited/reports.py` shows the wrong-entry reports visitors sent.
 - The database is a single SQLite file in WAL mode. Back it up with `sqlite3 uninvited.db ".backup copy.db"`, never by copying
   the file while the service runs.
-- Raw events older than `retention_days` are pruned every six hours. Counters and the per-address summary are kept.
+- Raw events, sessions and kept files older than `retention_days` are pruned every six hours. The per-address summary is
+  kept; counters are kept up to a row budget.
 
 ## Before you expose it
 

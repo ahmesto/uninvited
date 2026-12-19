@@ -1,0 +1,37 @@
+# SIP, VNC, SMBv1 and MQTT scanner behaviour for Suricata, from what the Uninvited decoys (smbpot, sippot, vncpot and
+# mqttpot) are built to listen for. Local sids 9000281 to 9000293.
+# Emulated and untested in Suricata: the tests only check the option syntax and run the content and pcre parts
+# (with the offset, depth, distance and within options) against frames built by hand or by the SMB decoy's own parser.
+# Ports are the standard ones. Add the ports you really use. Thresholds are starting points, tune them.
+# The SMB rules assume the NetBIOS session header in front of the message (four bytes). Offsets count from the first byte of
+# the TCP payload. MQTT offsets assume a one-byte remaining length, which holds for the packets these rules look at.
+
+# --- SIP over UDP and TCP. Scanner tools put their name in the User-Agent header.
+alert udp any any -> $HOME_NET [5060,5061,5080] (msg:"UNINVITED SIP scanner user agent"; content:"User-Agent|3a|"; nocase; pcre:"/^User-Agent:[ \t]*(?:friendly-scanner|sipvicious|sipcli|sundayddr|iWar|sip-scan|VaxSIPUserAgent)/im"; classtype:network-scan; sid:9000281; rev:1; metadata:mitre_technique_id T1595.002;)
+
+alert tcp any any -> $HOME_NET [5060,5061,5080] (msg:"UNINVITED SIP scanner user agent over TCP"; flow:established,to_server; content:"User-Agent|3a|"; nocase; pcre:"/^User-Agent:[ \t]*(?:friendly-scanner|sipvicious|sipcli|sundayddr|iWar|sip-scan|VaxSIPUserAgent)/im"; classtype:network-scan; sid:9000282; rev:1; metadata:mitre_technique_id T1595.002;)
+
+alert udp any any -> $HOME_NET [5060,5080] (msg:"UNINVITED SIP REGISTER burst from one source"; content:"REGISTER sip|3a|"; depth:13; threshold:type both, track by_src, count 30, seconds 60; classtype:attempted-user; sid:9000283; rev:1; metadata:mitre_technique_id T1110;)
+
+alert udp any any -> $HOME_NET [5060,5080] (msg:"UNINVITED SIP OPTIONS burst from one source"; content:"OPTIONS sip|3a|"; depth:12; threshold:type both, track by_src, count 20, seconds 60; classtype:network-scan; sid:9000284; rev:1; metadata:mitre_technique_id T1595.001;)
+
+alert udp any any -> $HOME_NET [5060,5080] (msg:"UNINVITED SIP INVITE to an international number burst from one source"; content:"INVITE sip|3a|"; depth:11; pcre:"/^INVITE sip:(?:\+|00|011)[0-9]{8,15}@/"; threshold:type both, track by_src, count 5, seconds 60; classtype:policy-violation; sid:9000285; rev:1;)
+
+# --- VNC: the first bytes of a connection are the client's RFB protocol version, so a burst of them is a scan or a password guess.
+alert tcp any any -> $HOME_NET [5900:5910] (msg:"UNINVITED VNC RFB handshake burst from one source"; flow:established,to_server; content:"RFB 00"; depth:6; threshold:type both, track by_src, count 10, seconds 60; classtype:attempted-recon; sid:9000286; rev:1; metadata:mitre_technique_id T1110;)
+
+# --- SMBv1. Byte 4 is 0xff then "SMB", byte 8 is the command. The legacy dialect is the one the MS17-010 tools speak.
+alert tcp any any -> $HOME_NET [139,445] (msg:"UNINVITED SMBv1 negotiate request"; flow:established,to_server; content:"|ff|SMB|72|"; offset:4; depth:5; content:"NT LM 0.12"; distance:0; classtype:attempted-recon; sid:9000287; rev:1; metadata:mitre_technique_id T1046;)
+
+alert tcp any any -> $HOME_NET [139,445] (msg:"UNINVITED SMBv1 named pipe peek (MS17-010 check)"; flow:established,to_server; content:"|ff|SMB|25|"; offset:4; depth:5; content:"|23 00|"; offset:65; depth:2; classtype:attempted-recon; sid:9000288; rev:1; metadata:mitre_technique_id T1210, cve 2017-0144;)
+
+alert tcp any any -> $HOME_NET [139,445] (msg:"UNINVITED SMBv1 session setup transaction with multiplex id 0x41 (DoublePulsar ping)"; flow:established,to_server; content:"|ff|SMB|32|"; offset:4; depth:5; content:"|41 00|"; offset:34; depth:2; content:"|0e 00|"; offset:65; depth:2; classtype:attempted-admin; sid:9000289; rev:1; metadata:mitre_technique_id T1210;)
+
+alert tcp any any -> $HOME_NET [139,445] (msg:"UNINVITED SMBv1 secondary transaction request (MS17-010 exploit stage)"; flow:established,to_server; content:"|ff|SMB"; offset:4; depth:4; pcre:"/^[\x00-\xff]{8}[\x26\x33\xa1]/"; classtype:attempted-admin; sid:9000290; rev:1; metadata:mitre_technique_id T1210, cve 2017-0144;)
+
+# --- MQTT. A SUBSCRIBE packet is 0x82, a length byte, a two-byte packet id, then a topic filter with a two-byte length.
+alert tcp any any -> $HOME_NET [1883,8883] (msg:"UNINVITED MQTT subscribe to the # wildcard"; flow:established,to_server; content:"|82|"; depth:1; content:"|00 01 23|"; distance:3; within:3; classtype:attempted-recon; sid:9000291; rev:1;)
+
+alert tcp any any -> $HOME_NET [1883,8883] (msg:"UNINVITED MQTT subscribe to the broker internal topics"; flow:established,to_server; content:"|82|"; depth:1; content:"|00 06|$SYS/#"; distance:3; within:8; classtype:attempted-recon; sid:9000292; rev:1;)
+
+alert tcp any any -> $HOME_NET [1883,8883] (msg:"UNINVITED MQTT CONNECT burst from one source"; flow:established,to_server; content:"|10|"; depth:1; content:"|00 04|MQTT"; distance:1; within:8; threshold:type both, track by_src, count 20, seconds 60; classtype:attempted-user; sid:9000293; rev:1; metadata:mitre_technique_id T1110;)

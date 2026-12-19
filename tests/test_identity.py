@@ -46,18 +46,18 @@ class IdentityTests(unittest.TestCase):
     def test_every_published_place_follows_the_config(self):
         c, store = client(OWNER)
         try:
-            page = c.get("/").text
-            self.assertIn('href="https://feeds.example.net/"', page)
-            self.assertIn("<title>Doorstep", page)
-            self.assertIn("DOORSTEP</span>", page)
-            self.assertIn('Designed and run by <a href="https://example.net">Jane Doe</a>, Analyst', page)
-            self.assertIn('<a class="cv" href="https://example.net">example.net &rarr;</a>', page)
+            page = c.get("/live").text                             # a shell page (pages_live.py)
+            self.assertIn('href="https://feeds.example.net/live"', page)
+            self.assertIn('href="https://feeds.example.net/"', c.get("/").text)
+            for name in ("Designed and run by", "Jane Doe", "Analyst", 'href="https://example.net'):
+                self.assertNotIn(name, page)                        # the site publishes no owner credit
+            self.assertNotIn("Jane Doe", c.get("/week").text)
             self.assertIn("# Doorstep feed: attacking hosts (feeds.example.net)", c.get("/feed/attackers-24h.txt").text)
             self.assertIn('"name": "Doorstep (feeds.example.net)"', c.get("/feed/attackers-7d.stix.json").text)
             self.assertIn("Sitemap: https://feeds.example.net/sitemap.xml", c.get("/robots.txt").text)
             self.assertIn("https://feeds.example.net/week", c.get("/sitemap.xml").text)
-            self.assertIn("Jane Doe", c.get("/ip/45.33.32.40").text)
-            frames = [v for k, v in c.get("/").headers.multi_items() if k == "content-security-policy" and "frame" in v]
+            self.assertIn('<link rel="canonical" href="https://feeds.example.net/ip/', c.get("/ip/45.33.32.40").text)
+            frames = [v for k, v in c.get("/live").headers.multi_items() if k == "content-security-policy" and "frame" in v]
             self.assertEqual(frames, ["frame-ancestors 'self' https://example.net https://www.example.net"])
         finally:
             store.close()

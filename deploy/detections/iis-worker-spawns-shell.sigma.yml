@@ -1,0 +1,42 @@
+title: IIS worker process starts a command interpreter or recon tool
+id: 3c9e4a77-1b0f-4d0c-8a53-7d2e5b9f1a02
+status: experimental
+description: >
+  The follow-on to a successful web exploit on IIS: the application pool's worker process (w3wp.exe)
+  starting a shell or a tool used for host recon, secret hunting or downloading. The NemesIIS actors
+  seen on a decoy ran whoami, hostname, ipconfig and findstr through the shell object this way.
+  Generic behaviour, not specific to one CVE.
+author: Uninvited
+date: 2026-12-11
+tags:
+  - attack.execution
+  - attack.t1059.003
+  - attack.discovery
+  - attack.t1033
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  parent:
+    ParentImage|endswith: '\w3wp.exe'
+  child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\whoami.exe'
+      - '\hostname.exe'
+      - '\ipconfig.exe'
+      - '\tasklist.exe'
+      - '\systeminfo.exe'
+      - '\net.exe'
+      - '\net1.exe'
+      - '\findstr.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+  condition: parent and child
+falsepositives:
+  - Some applications deliberately start helper processes from the worker; baseline your own first.
+level: high

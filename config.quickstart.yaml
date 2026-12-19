@@ -80,3 +80,30 @@ services:
     service: tr069
   - proto: MCP
     port: 8085
+  - proto: IIS
+    port: 8086
+  - proto: LLM
+    port: 8087
+  - proto: CLOUD
+    port: 2375
+    service: docker
+  - proto: REDIS
+    port: 6379
+  - proto: MONGO
+    port: 27017
+  - proto: ES
+    port: 9200
+  - proto: VNC
+    port: 5900
+    auth: vnc
+  - proto: MQTT
+    port: 1883
+  - proto: MYSQL
+    port: 3306
+  - proto: PGSQL
+    port: 5432
+  - proto: MSSQL
+    port: 1433
+  - proto: PORTAL
+    port: 8095
+    service: wordpress

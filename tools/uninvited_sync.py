@@ -5,7 +5,7 @@ import os
 import urllib.parse
 import urllib.request
 
-BASE = "https://dmz.ahmadmesto.com/feed"
+BASE = "https://uninvitedintel.com/feed"
 LIST = "tag-persistent-7d"
 STATE = f"/var/tmp/uninvited-{LIST}.json"
 

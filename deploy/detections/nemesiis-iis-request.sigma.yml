@@ -1,0 +1,52 @@
+title: NemesIIS exploitation attempt against IIS (CVE-2026-142748)
+id: 6f1b0d52-4c1a-4a52-9d7e-2b6a1d0e7c11
+status: experimental
+description: >
+  A request in the shape of the NemesIIS pre-authentication attack on classic ASP.NET under IIS:
+  a run of /.../ segments, the dormant aspnet_webadmin page under WinSxS, the cookieless session
+  token the attack hides behind, curly quotes or line separators used to break out of generated
+  VB.NET, or the marker string the public proof of concept returns. A cookieless token on its own
+  is ordinary ASP.NET and does not match.
+references:
+  - https://uninvitedintel.com/intel
+author: Uninvited (observed on a decoy, 2026-12-10)
+date: 2026-12-11
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - cve.2026-142748
+logsource:
+  category: webserver
+detection:
+  winsxs_webadmin:
+    cs-uri-stem|contains|all:
+      - 'winsxs'
+      - 'aspnet_webadmin'
+  long_dot_run:
+    cs-uri-stem|re: '([/\\]+\.\.\.){5,}'
+  dot_run:
+    cs-uri-stem|re: '([/\\]+\.\.\.){3,}'
+  cookieless:
+    cs-uri-stem|re: '[/\\]\([sxaSXA]\('
+  breakout:
+    cs-uri-stem|contains:
+      - '%E2%80%9C'
+      - '%E2%80%9D'
+      - '%E2%80%A8'
+      - '%E2%80%A9'
+      - "\u201C"
+      - "\u201D"
+      - "\u2028"
+      - "\u2029"
+  marker:
+    cs-uri-stem|contains: 'NEMESIIS-R'
+  condition: winsxs_webadmin or long_dot_run or marker or (dot_run and (cookieless or breakout))
+falsepositives:
+  - A vulnerability scanner or authorised test replaying the public proof of concept against your own server.
+  - Ordinary cookieless ASP.NET sessions (/(S(...))/) do not match unless combined with the dot run.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - sc-status

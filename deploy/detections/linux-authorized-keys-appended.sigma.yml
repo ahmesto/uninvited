@@ -1,0 +1,25 @@
+title: SSH public key appended to authorized_keys from the command line
+id: af5a28e6-8e3a-438a-9de9-f87351664544
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py) keeps a file written to authorized_keys for the rest
+  of a visit and records the key as a persistence note; a root authorized_keys file is part of the invented
+  disk. Appending a key from a command line gives the writer a login that survives a password change.
+  Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.t1098.004
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  append:
+    CommandLine|re: '(>>?|\btee\b(\s+-a)?)\s*\S*authorized_keys2?\b'
+  condition: append
+falsepositives:
+  - Administrators and cloud-init style tooling that install a key on purpose.
+level: medium

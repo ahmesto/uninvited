@@ -1,0 +1,41 @@
+/* Uninvited Intel: the receipts page (/trust/receipts).
+   One section per receipt, each with its own anchor (rc-<key>), so a number on any
+   page can link to the definition behind it. */
+
+@layer pages {
+  .rc-intro { font-size: var(--fs-17); line-height: var(--lh-read); color: var(--t-2); }
+  .rc-list { margin-top: var(--s-7); display: grid; gap: var(--s-5); }
+  .rc { border-top: 1px solid var(--n-line); padding-top: var(--s-5); scroll-margin-top: var(--s-7); }
+  .rc:target { border-top-color: var(--n-line-strong); }
+  .rc-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+  .rc-h h3 { font-size: var(--fs-18); font-weight: var(--fw-semi); color: var(--t-1); }
+  .rc-key { font-family: var(--font-mono); font-size: var(--fs-12); color: var(--t-4); text-decoration: none; }
+  .rc-key:hover, .rc-key:focus-visible { color: var(--t-1); text-decoration: underline; }
+  .rc-dl { margin-top: var(--s-3); display: grid; grid-template-columns: 8.5em 1fr; gap: var(--s-2) var(--s-4); }
+  .rc-dl dt { font-size: var(--fs-12); letter-spacing: var(--tr-label); text-transform: uppercase; color: var(--t-4); padding-top: .2em; }
+  .rc-dl dd { font-size: var(--fs-15); line-height: var(--lh-body); color: var(--t-2); }
+  .rc-alias { display: block; height: 0; }
+  @media (max-width: 559px) {
+    .rc-dl { grid-template-columns: 1fr; }
+    .rc-dl dd { margin-bottom: var(--s-2); }
+  }
+  /* phones: each receipt is its title and its definition. The window, unit, source and limit show
+     when the receipt is the one the address names: a number's receipt link (#rc-key) and the
+     receipt's own #key link both land there with every field open. */
+  @media (max-width: 767px) {
+    .rc-intro { font-size: var(--fs-15); }
+    .rc-list { margin-top: var(--s-5); gap: 0; }
+    .rc { padding: var(--s-3) 0; }
+    .rc-h h3 { font-size: var(--fs-15); line-height: 1.35; }
+    .rc-dl { margin-top: var(--s-1); grid-template-columns: 1fr; gap: 0; }
+    .rc-dl dd { margin-bottom: 0; font-size: var(--fs-13); line-height: 1.5; color: var(--t-3); }
+    .rc:not(:target) .rc-dl dt, .rc:not(:target) .rc-dl dd:not(:first-of-type) { display: none; }
+    .rc:target .rc-dl { gap: var(--s-1); }
+    .rc:target .rc-dl dt { padding-top: var(--s-2); }
+    /* a 40 px tap line for the receipt's own link; the negative margin keeps the title line as it was */
+    .rc-key { flex: none; position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 40px; margin-block: -10px; padding: 0; }
+    /* closed, the receipt's own link reads Details (its aria-label names it); open, it shows its #key */
+    .rc:not(:target) .rc-key { font-size: 0; }
+    .rc:not(:target) .rc-key::after { content: "Details"; font: var(--fs-12)/1 var(--font-sans); color: var(--t-3); }
+  }
+}

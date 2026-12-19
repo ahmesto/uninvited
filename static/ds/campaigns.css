@@ -1,0 +1,231 @@
+/* Uninvited Intel: /intel/campaigns and /campaign/{cid}.
+   Markup from uninvited/pages_campaigns.py. The shared intel pieces (tabs, the number strip, the
+   table, chips, protocol tags, panels) come from intel.css; this sheet holds the layout of these two
+   pages only. Generic names are wrapped in :where() so the shared sheet wins wherever it defines
+   them. No inline style anywhere: bar lengths are SVG attributes. */
+@layer pages {
+  /* page rhythm */
+  .cp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: calc(-1 * var(--s-2)) 0 var(--s-4); }
+  .cp-caveat { margin-top: var(--s-3); }
+  .cp-pad { margin: 16px 0; }
+  .cp-g2 {
+    display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap); margin-top: var(--s-5);
+    align-items: stretch;
+  }
+  .cp-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+  .cp-g2 > .panel, .cp-g3 > .panel { min-width: 0; }
+
+  /* a panel on these pages (intel_kit's panel head): the body takes the spare height */
+  .cp-panel > .panel-b { flex: 1 1 auto; }
+
+  /* visitor text: amber, wraps anywhere, never wider than its cell */
+  .cp-code {
+    font: 12px/1.5 var(--font-mono); color: var(--shell); overflow-wrap: anywhere; word-break: break-word;
+    white-space: pre-wrap;
+  }
+  /* the anchor column: what is shared, then the item on one clipped line; on phones the rows are
+     cards and it wraps */
+  .cp-anc { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  @media (min-width: 601px) {
+    .ik-t .cp-anc .cp-code {
+      display: block; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+  }
+
+  /* the list */
+  :where(.camp-cell) { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+  :where(.camp-cell .ent) { color: var(--t-1); font-size: var(--fs-13); text-decoration: none; }
+  :where(.camp-cell a.ent:hover) { text-decoration: underline; text-underline-offset: 3px; }
+  :where(.camp-cell .mono) { font-size: 11px; }
+  :where(.phase) { font-size: var(--fs-12); color: var(--t-2); white-space: nowrap; }
+  :where(.phase)::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--viz-2);
+    margin-right: 7px; vertical-align: 1px;
+  }
+  :where(.phase.is-signal)::before { background: var(--signal-text); }
+  :where(.phase.is-shell)::before { background: var(--shell); }
+  :where(.conf) { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+
+  /* what ties them together */
+  :where(.ent-why) { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+  :where(.ent-why > li) { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; }
+  :where(.ent-why .w-i) {
+    width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--n-3);
+    border: 1px solid var(--n-line-strong); font: var(--fw-semi) 11px/1 var(--font-mono); color: var(--t-3);
+  }
+  .cp-why .w-m { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 4px; font-size: var(--fs-12); }
+  .cp-why .w-t { color: var(--t-1); line-height: 1.55; }
+  .cp-why .cp-code {
+    display: block; margin-top: 6px; padding: 8px 10px; background: var(--term-ground); border: 1px solid var(--n-line);
+    border-radius: var(--r-1);
+  }
+  .cp-str { font-size: var(--fs-11); letter-spacing: var(--tr-label); text-transform: uppercase; color: var(--t-4); }
+  .cp-str[data-s="strong"] { color: var(--t-1); }
+  .cp-str[data-s="medium"] { color: var(--t-2); }
+  .cp-notes { margin: var(--s-4) 0 0; font-size: var(--fs-12); color: var(--t-3); }
+  :where(.caveats) { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  :where(.caveats li) { font-size: var(--fs-12); color: var(--t-3); padding-left: 14px; position: relative; line-height: 1.5; }
+  :where(.caveats li)::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 1px; background: var(--t-4); }
+
+  /* activity: the chart keeps its height whether or not it has bars */
+  .cp-chart { margin: 0; }
+  .cp-svg { display: block; width: 100%; height: 140px; }
+  .cp-chart.is-empty { min-height: 140px; display: grid; align-content: center; }
+  .cp-bar { fill: var(--signal); }
+  .cp-bar:hover { fill: var(--signal-text); }
+  .cp-base { stroke: var(--n-line-strong); stroke-width: 1; }
+  .cp-axis {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px;
+    font: 11px/1.4 var(--font-mono); color: var(--t-4);
+  }
+  .cp-same { margin-top: var(--s-3); font-size: var(--fs-12); color: var(--t-3); }
+  .cp-same summary { cursor: pointer; }
+  .cp-same .tbl-wrap { max-height: 280px; overflow: auto; margin-top: 8px; }
+
+  /* what they sent */
+  .cp-sent .label { margin: var(--s-4) 0 8px; }
+  .cp-sent .label:first-child { margin-top: 0; }
+  .cp-list-k { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .cp-list-k li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; font-size: var(--fs-12); }
+  .cp-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .cp-tags li {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--n-line);
+    border-radius: var(--r-1); background: var(--n-1); font-size: var(--fs-12); color: var(--t-2); min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cp-sent .caveat { margin-top: 8px; }
+
+  /* how far they got, and the case */
+  .cp-phases th[scope="row"] { color: var(--t-1); font-weight: var(--fw-medium); text-align: left; }
+  .cp-story .tbl-wrap, .cp-same .tbl-wrap { overflow-x: auto; }
+  .cp-phases td:last-child { white-space: normal; }
+  .cp-story .caveat { margin-top: var(--s-3); }
+  .cp-headline { margin: 0 0 var(--s-3); color: var(--t-1); font-weight: var(--fw-medium); line-height: 1.5; }
+  .cp-prose p { margin: 0 0 var(--s-3); color: var(--t-2); line-height: 1.65; max-width: 72ch; overflow-wrap: anywhere; }
+  .cp-learned { margin: 0; padding-left: 18px; color: var(--t-2); font-size: var(--fs-13); line-height: 1.6; }
+
+  /* networks and countries */
+  .cp-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .cp-bars li {
+    display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(40px, 1fr) auto; align-items: center; gap: 10px;
+    font-size: var(--fs-13);
+  }
+  .cp-bl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-2); }
+  .cp-mini { display: block; width: 100%; height: 6px; }
+  .cp-mini-bg { fill: var(--n-4); }
+  .cp-mini-fg { fill: var(--viz-1); }
+  /* a list that was cut says so: "and 3 more countries" */
+  .cp-more { margin: var(--s-3) 0 0; font-size: var(--fs-12); color: var(--t-3); line-height: 1.5; }
+  .cp-meta .chip.dim { color: var(--t-3); }
+  :where(.cc) { font-size: 10.5px; color: var(--t-4); border: 1px solid var(--n-line); border-radius: 3px; padding: 1px 4px; }
+  :where(.ttps) { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  :where(.ttp) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  :where(.ttp-n) { font-size: var(--fs-12); color: var(--t-3); }
+  :where(.tag-attck) {
+    font-size: 11px; padding: 2px 6px; border: 1px solid var(--n-line-strong); border-radius: 4px; color: var(--t-2);
+    text-decoration: none; white-space: nowrap;
+  }
+
+  @media (max-width: 1100px) {
+    .cp-g2 { grid-template-columns: minmax(0, 1fr); }
+    .cp-g3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .cp-g3 > .cp-ttps { grid-column: 1 / -1; }
+  }
+  @media (max-width: 700px) {
+    .cp-g3 { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .cp-svg { height: 120px; }
+    .cp-chart.is-empty { min-height: 120px; }
+    .cp-axis span:nth-child(2) { order: 3; flex-basis: 100%; }
+  }
+  /* phones (/campaign/{cid}): a shorter page. Long lists show their first items and the case its first
+     paragraph, the rest behind a phone-only toggle (a closed <details> from pages_campaigns._pm).
+     Without :has() nothing is hidden and the toggle is not shown. Nothing here applies from 768 px up. */
+  .cp-pm { display: none; }
+  @media (max-width: 767px) {
+    .cp-g2 { margin-top: var(--s-4); }
+    .cp-meta { margin-bottom: var(--s-3); }
+    :where(.ent-why) { gap: 10px; }
+    .cp-svg { height: 96px; }
+    .cp-chart.is-empty { min-height: 96px; }
+    .section > .cp-case:only-child { margin-top: var(--gap); }
+    /* "Same numbers as a table" keeps its place but takes a 40 px tall tap area */
+    .cp-same > summary { padding: 11px 0; margin: -11px 0; }
+
+    /* tap targets (40 px goal), with no two links overlapping. A number inside a line of text grows
+       its tap area with vertical padding (moves nothing); a number in a list sits on a 40 px line. */
+    .cp-why .w-m a.rcpt-n, .cp-axis a.rcpt-n, .cp-act > .panel-f a.rcpt-n {
+      position: relative; z-index: 1; padding-block: 12px;
+    }
+    .cp-axis a.rcpt-n { padding-block: 14px; }       /* an 11 px line */
+    .cp-same { margin-top: 30px; }      /* clear of the tap area above (the peak, or an open fold) */
+    /* the ATT&CK technique chips: a 41 px tap area each, the rows spaced so no two overlap */
+    .ttps { gap: 17px; }
+    .ttp .tag-attck { position: relative; }
+    .ttp .tag-attck::before { content: ""; position: absolute; inset: -9px -2px; }
+    /* a chip that is a link (a named exploit, a CVE): a 41 px tap area over the chip, rows spaced apart */
+    .cp-tags { gap: 13px 6px; }
+    .cp-tags li > a { position: relative; }
+    .cp-tags li > a::before { content: ""; position: absolute; inset: -11px -10px; }
+    .cp-bars { gap: 0; }
+    .cp-bars li { min-height: 40px; }
+    .cp-bars .r > a.rcpt-n, .cp-list-k a.rcpt-n {
+      display: inline-flex; align-items: center; min-height: 40px;
+    }
+    .cp-list-k { gap: 0; }
+    /* "All campaigns" under the section heading: the tap area grows upward, over the line above */
+    .section-h > a.lnk {
+      position: relative; z-index: 1; display: inline-flex; align-items: flex-end; min-height: 40px;
+      margin-top: -19px;
+    }
+    /* how far they got: each count on a 40 px tall line */
+    .cp-phases tr { row-gap: 0; column-gap: 10px; padding-block: 0 6px; }
+    .cp-phases th[scope="row"] { align-self: center; }
+    .cp-phases a.rcpt-n { display: inline-flex; align-items: center; min-height: 40px; }
+
+    /* the number strip: three to a row from 360 px, so five numbers take two rows */
+    @media (min-width: 360px) {
+      .cp-strip .ik-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cp-strip .ik-strip > .ro { padding: 10px 12px; }
+      .cp-strip .ik-strip > .ro:last-child:nth-child(odd) { grid-column: auto; }
+    }
+
+    /* how far they got: one or two lines a step, the column name before each number */
+    .cp-phases, .cp-phases tbody { display: block; }
+    .cp-phases thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .cp-phases tr {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 8px 0;
+      border-bottom: 1px solid var(--n-line);
+    }
+    .cp-phases tr:last-child { border-bottom: 0; }
+    .cp-phases th[scope="row"], .cp-phases td {
+      display: inline-flex; align-items: baseline; gap: 6px; height: auto; padding: 0; border: 0;
+      text-align: left; white-space: normal; min-width: 0; font-size: var(--fs-12);
+    }
+    .cp-phases th[scope="row"] { flex: 0 1 auto; font-size: var(--fs-13); }
+    .cp-phases td:last-child { flex: 1 1 100%; }
+    .cp-phases td::before {
+      content: attr(data-label); font-size: 10px; font-weight: var(--fw-semi);
+      letter-spacing: var(--tr-label); text-transform: uppercase; color: var(--t-4);
+    }
+
+    @supports selector(:has(a)) {
+      .cp-pm { display: block; margin-top: 8px; }
+      .cp-pm:not([open]) .cp-pm-less, .cp-pm[open] .cp-pm-more { display: none; }
+      .cp-where > .cp-pm {
+        margin: 0; padding: 0 16px; border: 1px solid var(--n-line); border-radius: var(--r-2); background: var(--n-2);
+      }
+      .cp-where > .cp-pm > summary { min-height: 48px; color: var(--t-1); font-weight: var(--fw-semi); }
+      .cp-where > .cp-pm[open] { margin-bottom: var(--gap); }
+      .cp-fold:not(:has(.cp-pm[open])) .cp-pmx,
+      .cp-fold:not(:has(.cp-pm[open])) .cp-cut1 > p:nth-child(n+2),
+      .cp-fold:not(:has(.cp-pm[open])) .cp-first > li:nth-child(n+2),
+      .cp-fold:not(:has(.cp-pm[open])) .cp-cut3 > li:nth-child(n+4) { display: none; }
+    }
+  }
+  @media print {
+    .cp-same { display: none; }
+    .cp-bar { fill: #000; }
+  }
+}

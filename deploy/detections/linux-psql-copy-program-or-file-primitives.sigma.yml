@@ -1,0 +1,44 @@
+title: psql client runs COPY PROGRAM or reads and writes server files
+id: 1bed846c-35d4-4da9-9f65-707efd5cce1e
+status: experimental
+description: >
+  Basis: the PostgreSQL decoy (statement tagging in uninvited/sqlcommon.py, dialect pg) tags COPY to or from a
+  program, large-object export and the file-reading functions as program execution, file writes and file reads
+  ("PostgreSQL Program Execution", "PostgreSQL File Write", "PostgreSQL File Read"). This is the route from a
+  stolen superuser login to a shell on the server (the same technique has a CVE number, CVE-2019-9193, that is
+  disputed because it needs superuser rights). The rule sees the psql command lines that carry those
+  statements. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - attack.collection
+  - attack.t1005
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  client:
+    Image|endswith: '/psql'
+  program:
+    CommandLine|contains:
+      - ' to program'
+      - ' from program'
+  files:
+    CommandLine|contains:
+      - 'pg_read_file'
+      - 'pg_read_binary_file'
+      - 'pg_ls_dir'
+      - 'lo_export'
+      - 'lo_import'
+  condition: client and (program or files)
+falsepositives:
+  - Administrators who load or unload data through a program on purpose, and ETL scripts that do. A first use on a server, or one run by a service account, is the signal.
+level: high
+fields:
+  - User
+  - ParentImage
+  - CommandLine

@@ -1,0 +1,28 @@
+title: fDenyTSConnections set to 0 in the registry
+id: 799e0bac-ad39-498a-a1a5-72d088040e8e
+status: experimental
+description: >
+  Basis: the registry_set twin of the RDP command-line rule in this folder, from the same part of the Windows
+  decoy shell (uninvited/winshell.py, the pretend Terminal Server key). It sees the change whatever tool made
+  it. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.lateral-movement
+  - attack.t1021.001
+  - attack.defense-evasion
+  - attack.t1112
+logsource:
+  category: registry_set
+  product: windows
+detection:
+  target:
+    TargetObject|endswith: '\Control\Terminal Server\fDenyTSConnections'
+  value:
+    Details: 'DWORD (0x00000000)'
+  condition: target and value
+falsepositives:
+  - Group Policy or a build process that enables RDP; baseline your own first.
+level: medium

@@ -2,12 +2,13 @@
 
 *A server left open on purpose.*
 
-Uninvited is a honeypot with a live public dashboard and a threat feed built from what hits it. It pretends to be a careless
-server: SSH, Telnet, RDP and web, plus IP cameras, routers, industrial controllers and AI tool servers. Everything that
-knocks is recorded, scored and published as lists you can load into a firewall or a threat intelligence platform. Nothing
-a visitor sends is ever executed, and no login ever succeeds.
+Uninvited is a honeypot with a live public site and a threat feed built from what hits it. It pretends to be a careless
+network: SSH, Telnet, RDP and web, plus databases, IP cameras, routers, industrial controllers, container and CI servers,
+remote-access gateways and AI tool servers. Everything that knocks is recorded, scored and published as lists you can load
+into a firewall or a threat intelligence platform. A login can open a pretend session, never a real one, and nothing a
+visitor sends is ever executed.
 
-See it running: **https://dmz.ahmadmesto.com**
+See it running: **https://uninvitedintel.com**
 
 ## What makes it different
 
@@ -20,9 +21,27 @@ The lists come as text, JSON, CSV, STIX 2.1, a MISP feed and a read-only TAXII 2
 gives you from a honeypot: the malware download URLs that botnets ask the decoys to fetch. Nothing is ever fetched. They are
 listed from what was asked for.
 
-The decoys go past the usual SSH and Telnet. Modbus, S7, EtherNet/IP and DNP3 for industrial scanners. A camera and a router
-that accept the exploit and ask for the payload. An AI tool server with a bait tool, because scanners have started looking for
-those too.
+The decoys go past the usual SSH and Telnet. Twenty-seven services in all: Modbus, S7, EtherNet/IP and DNP3 for industrial
+scanners. A camera and a router that accept the exploit and ask for the payload. Redis, MongoDB, Elasticsearch, MySQL,
+PostgreSQL and SQL Server. A Docker and Kubernetes API, a CI server, VPN and firewall login portals, and AI tool and model
+servers, because scanners have started looking for those too.
+
+**A shell that holds up.** Telnet, SSH and FTP let in the usual weak passwords and hand the visitor a pretend Linux machine.
+Over Telnet it answers as a small embedded device (an IP camera, a router or a NAS), one per address per day, with the
+processor that device would have, so the checks a botnet loader runs before it downloads anything pass. SQL Server leads to
+a pretend Windows machine the same way. Both are tables of made-up answers: no process starts, no real file is touched and
+no connection leaves the box.
+
+**Sessions, not single lines.** What one visitor typed is kept as one session and replayed on the site as a terminal. A file
+a visitor writes is kept as bytes with its hash, capped in size, and never run. A loader that repeats the same line thousands
+of times is answered every time and counted, not stored thousands of times.
+
+**Bait that names who used it.** The passwords, keys and tokens lying around in the pretend machines are made for each
+visitor. When one of them is presented later, from the same address or another, the record says who read it first.
+
+**Rules for defenders.** The record can be turned into Sigma, Suricata and YARA rules and an indicator export
+([docs/detections.md](docs/detections.md)). That feed is off until you turn it on, and hand-written rules for the same
+behaviour are in `deploy/detections/`.
 
 ## Try it in two minutes
 
@@ -54,7 +73,7 @@ outbound traffic denied. [docs/RUNNING.md](docs/RUNNING.md) walks through it and
  internet ──► decoys (listeners.py, ssh_pot.py, s7.py, enip.py, ...)  bounded, nothing executed
                  │
                  ▼
-            classify + enrich ──► SQLite (WAL) ──► dashboard (FastAPI, WebSocket, one HTML file)
+            classify + enrich ──► SQLite (WAL) ──► site (FastAPI, WebSocket, pages drawn on the server)
             reverse DNS, GeoIP, Tor      │
                                          ▼
                               feed builder (every 5 min, read-only)
@@ -63,8 +82,13 @@ outbound traffic denied. [docs/RUNNING.md](docs/RUNNING.md) walks through it and
 
 The rules that decide everything are tables and arithmetic in `uninvited/intel.py`. No model sits in the path, so you can read
 why an address got a tag or a score. [docs/METHODOLOGY.md](docs/METHODOLOGY.md) explains each rule and where it is weak,
-[docs/DECOYS.md](docs/DECOYS.md) lists what every decoy does and promises, and [docs/FEEDS.md](docs/FEEDS.md) documents the
-formats.
+[docs/DECOYS.md](docs/DECOYS.md) lists what every decoy does and promises, [docs/ESTATE.md](docs/ESTATE.md) describes the
+invented network the decoys pretend to sit in, and [docs/FEEDS.md](docs/FEEDS.md) documents the formats.
+
+The site is a set of pages, each drawn from the stored record: Live, Consoles and Sessions for what is happening, then
+Visitors, Campaigns, Exploits, Malware URLs and Credentials, a weekly report, and a Method page that states what is
+measured and how. Pages carry no inline script or style, and an address a visitor typed that belongs to the operator is
+never shown.
 
 ## Principles
 

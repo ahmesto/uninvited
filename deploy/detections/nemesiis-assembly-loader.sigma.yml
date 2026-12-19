@@ -1,0 +1,49 @@
+title: NemesIIS loader in a request URI, a .NET assembly loaded from a header (CVE-2026-142748)
+id: 3c8e5d7a-91b4-4f26-a7d3-5e0c2b9f6a14
+status: experimental
+description: >
+  The second shape of the NemesIIS attack seen on a decoy. The injected VB.NET does not run a command. It reads
+  a request header whose name changes per campaign, gets the bytes of a .NET program with WebClient.DownloadData
+  (from the address in the header) or from the header itself, and loads them into the web server's own process
+  with Assembly.Load. The decoy answers nothing for it and records the header name, the address and the size.
+  Real servers show the same request in the web log, with random letter case, spaces or %20 between tokens and
+  U+2028 line separators (%E2%80%A8) between statements. This rule therefore needs three things together: an
+  Assembly.Load call, a read of request headers, and a download or base64 decode. Nothing legitimate puts all
+  three in a URL. Basis: observed on a decoy, 2026-12-12 (57 requests from one host in 27 seconds), emulated
+  and not run in a real SIEM.
+references:
+  - docs/DECOYS.md
+author: Uninvited (observed on a decoy, 2026-12-12)
+date: 2026-12-12
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - attack.defense-evasion
+  - attack.t1620
+  - cve.2026-142748
+logsource:
+  category: webserver
+detection:
+  assembly_load:
+    cs-uri-stem|re: '(?i)assembly(?:\s|%20|\+)*\.(?:\s|%20|\+)*load(?:from|file)?(?:\s|%20|\+)*(?:\(|%28)'
+  header_read:
+    cs-uri-stem|re: '(?i)headers(?:\s|%20|\+)*(?:\(|%28)'
+  loader:
+    cs-uri-stem|contains:
+      - 'webclient'
+      - 'downloaddata'
+      - 'downloadstring'
+      - 'frombase64string'
+  condition: assembly_load and header_read and loader
+falsepositives:
+  - A security scanner or an authorised test replaying a public proof of concept for this flaw against your own server.
+  - A documentation or code-search page that quotes all three calls in its query string. Rare, and the host is not a
+    web application server.
+  - The header named in the request is the place to look next. Its value is the address the program was fetched from.
+    Check egress logs from the web server for that address before blocking by name.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - sc-status

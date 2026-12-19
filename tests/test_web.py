@@ -52,9 +52,12 @@ class HeaderTests(unittest.TestCase):
             self.assertTrue(r.headers["strict-transport-security"].startswith("max-age="))
 
     def test_html_gets_a_csp_and_json_does_not(self):
-        html = self.client.get("/")
-        self.assertIn("frame-ancestors", html.headers["content-security-policy"])
-        self.assertIn("default-src 'self'", html.headers["content-security-policy-report-only"])
+        week = self.client.get("/week")              # a shell page since stage86: the strict policy, enforced
+        self.assertIn("frame-ancestors", week.headers["content-security-policy"])
+        self.assertIn(hardening.CSP_SHELL, week.headers.get_list("content-security-policy"))
+        self.assertNotIn("content-security-policy-report-only", week.headers)
+        shell = self.client.get("/live")             # a shell page: the strict policy, enforced
+        self.assertIn(hardening.CSP_SHELL, shell.headers.get_list("content-security-policy"))
         api = self.client.get("/api/stats")
         self.assertNotIn("content-security-policy", api.headers)
         self.assertNotIn("content-security-policy-report-only", api.headers)
@@ -97,7 +100,7 @@ class HeaderTests(unittest.TestCase):
         self.assertEqual(hardening.CSP_FRAMES, "frame-ancestors 'self'")      # a fresh install trusts only itself
         client, store = make_client(site={"owner_url": "https://ahmadmesto.com"})
         try:
-            frames = [v for k, v in client.get("/").headers.multi_items()
+            frames = [v for k, v in client.get("/live").headers.multi_items()
                       if k == "content-security-policy" and v.startswith("frame-ancestors")]
             self.assertEqual(frames, ["frame-ancestors 'self' https://ahmadmesto.com https://www.ahmadmesto.com"])
         finally:
@@ -106,7 +109,7 @@ class HeaderTests(unittest.TestCase):
     def test_enforce_mode_swaps_the_header_name(self):
         client, store = make_client(site={"csp": "enforce"})
         try:
-            r = client.get("/")
+            r = client.get("/live")
             # Two enforced policies: framing, and everything else. Browsers apply both.
             policies = r.headers.get_list("content-security-policy")
             self.assertEqual(len(policies), 2)
@@ -117,7 +120,7 @@ class HeaderTests(unittest.TestCase):
             store.close()
 
     def test_the_index_is_cacheable_for_a_minute(self):
-        self.assertIn("max-age=60", self.client.get("/").headers["cache-control"])
+        self.assertIn("max-age=60", self.client.get("/live").headers["cache-control"])
 
 
 class HeadTests(unittest.TestCase):
@@ -132,7 +135,8 @@ class HeadTests(unittest.TestCase):
     def test_head_matches_get_without_a_body(self):
         for path in ("/", "/feed/index.json", "/feed/attackers-7d.txt", "/og.png", "/api/stats",
                      "/favicon.svg", "/robots.txt"):
-            g, h = self.client.get(path), self.client.head(path)
+            plain = {"Accept-Encoding": "identity"}        # gzip changes the length of a GET, so compare like with like
+            g, h = self.client.get(path, headers=plain), self.client.head(path, headers=plain)
             self.assertEqual(h.status_code, 200, path)
             self.assertEqual(h.content, b"", f"HEAD {path} sent a body")
             self.assertEqual(h.headers["content-type"], g.headers["content-type"], path)
@@ -250,9 +254,13 @@ class NotFoundTests(unittest.TestCase):
         self.assertEqual(r.status_code, 404)
         self.assertTrue(r.headers["content-type"].startswith("text/html"))
         self.assertIn("Nothing at this address", r.text)
-        self.assertIn('href="/#intel"', r.text)
+        self.assertNotIn("/live#intel", r.text)                 # the old dashboard section, gone (stage90)
+        for href in ('href="/"', 'href="/live"', 'href="/intel"', 'href="/week"'):
+            self.assertIn(href, r.text)
+        self.assertIn('class="side"', r.text)                   # drawn in the shell, like every page
         self.assertIn("noindex", r.text)
-        self.assertNotIn("<script", r.text)                      # self-contained, nothing to block
+        self.assertNotIn("<style", r.text)                      # no inline style or script: the strict policy holds
+        self.assertNotIn("<script>", r.text)
         self.assertNotIn("http://", r.text.replace("http://www.w3.org", ""))
 
     def test_curl_and_programs_still_get_json(self):
@@ -281,9 +289,23 @@ class BrandTests(unittest.TestCase):
         cls.store.close()
 
     def test_the_wordlist_header_names_the_project_not_a_placeholder(self):
-        text = self.client.get("/api/wordlist").text
+        text = self.client.get("/api/wordlist?limit=100").text      # its own cache slot: answers are kept ten minutes
         self.assertIn("Uninvited", text.splitlines()[0])
         self.assertNotIn("HONEYPOT", text)
+
+    def test_the_wordlist_needs_three_different_hosts(self):
+        from uninvited.core import Knock
+        for i in range(5):    # popular: three hosts
+            self.store.record(Knock(proto="SSH", ip=f"45.33.32.{i % 3 + 1}", port=22, username="root", password="popular1"))
+        for i in range(9):    # many tries, one host: never published
+            self.store.record(Knock(proto="SSH", ip="45.33.32.9", port=22, username="root", password="s3cret-single"))
+        for i in range(2):    # two hosts only
+            self.store.record(Knock(proto="SSH", ip=f"45.33.33.{i + 1}", port=22, username="root", password="twohosts"))
+        for floor in (1, 2):  # an explicit floor never lowers the three-host rule
+            words = self.client.get(f"/api/wordlist?limit=1999&min_hits={floor}").text.splitlines()
+            self.assertIn("popular1", words)
+            self.assertNotIn("s3cret-single", words)
+            self.assertNotIn("twohosts", words)
 
     def test_defaults_carry_the_current_name(self):
         site = Config({})["site"]

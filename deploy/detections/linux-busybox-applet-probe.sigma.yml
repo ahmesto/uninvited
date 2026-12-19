@@ -1,0 +1,27 @@
+title: Busybox called with an upper-case made-up applet name
+id: 9dcb6b7f-3a49-4bd0-a675-5428dfdfa137
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py) answers an unknown busybox applet the way busybox
+  does ("applet not found") and the Telnet decoy flags the default logins IoT botnets use. Bots run
+  /bin/busybox followed by a made-up upper-case word to tell a real busybox shell from a trap: a real one
+  answers "applet not found", an emulator often says nothing. The word differs between botnet families, so
+  the rule matches any word of four or more capitals. Written from what the decoy models, emulated and not
+  run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  probe:
+    CommandLine|re: '\bbusybox\s+[A-Z]{4,}\b'
+  condition: probe
+falsepositives:
+  - None expected from normal administration; busybox applets are lower case.
+level: medium

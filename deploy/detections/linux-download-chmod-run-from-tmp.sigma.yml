@@ -1,0 +1,40 @@
+title: Download, chmod and run in one command line from a temporary folder
+id: 489fce46-7130-4a13-8dd0-2c7b1cc24e8c
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py) accepts the usual IoT-botnet chain on one line, a
+  change to a temporary folder, wget, curl or tftp, chmod, then run, and records each address defanged
+  without fetching it; the Telnet decoy flags Mirai default logins. A download tool, chmod and a writable
+  folder in one command line is that chain. Written from what the decoy models, emulated and not run in a
+  real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  fetch:
+    CommandLine|contains:
+      - 'wget '
+      - 'curl '
+      - 'tftp '
+      - 'ftpget '
+  mode:
+    CommandLine|contains: 'chmod '
+  place:
+    CommandLine|contains:
+      - '/tmp'
+      - '/var/run'
+      - '/var/tmp'
+      - '/dev/shm'
+  condition: fetch and mode and place
+falsepositives:
+  - Build and deployment scripts that fetch into /tmp and chmod a helper; allow-list the parent process.
+level: high

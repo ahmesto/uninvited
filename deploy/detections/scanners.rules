@@ -1,0 +1,24 @@
+# Telnet, RDP and SSH scanner behaviour for Suricata, from what the Uninvited decoys listen for.
+# Emulated and untested in Suricata: the tests only check the option syntax and run the content and pcre
+# parts against sample payloads. Local sids (9000201 and up); change the range to suit your rule set.
+# Ports are the standard ones. Add the ports you really use. Thresholds are starting points, tune them.
+
+# --- Telnet: IoT-botnet style. After a login many bots send a shell word, then /bin/busybox with a made-up capital word.
+alert tcp any any -> $HOME_NET [23,2323] (msg:"UNINVITED Telnet busybox applet probe"; flow:established,to_server; content:"/bin/busybox"; nocase; pcre:"/\/bin\/busybox\s+[A-Z]{4,}\s*[\r\n]/"; classtype:attempted-admin; sid:9000201; rev:1; metadata:mitre_technique_id T1059;)
+
+alert tcp any any -> $HOME_NET [23,2323] (msg:"UNINVITED Telnet shell word then busybox probe"; flow:established,to_server; flowbits:isset,uninvited.telnet.shellword; content:"/bin/busybox"; nocase; pcre:"/\/bin\/busybox\s+[A-Za-z]{4,}\s*[\r\n]/"; classtype:attempted-admin; sid:9000202; rev:1; metadata:mitre_technique_id T1059;)
+
+alert tcp any any -> $HOME_NET [23,2323] (msg:"UNINVITED Telnet shell word set"; flow:established,to_server; pcre:"/(?:^|[\r\n\x00])(?:enable|system|shell|linuxshell|sh)(?:\r\n|\r\x00|\n)/i"; flowbits:set,uninvited.telnet.shellword; flowbits:noalert; sid:9000203; rev:1;)
+
+alert tcp any any -> $HOME_NET [23,2323] (msg:"UNINVITED Telnet default-username login burst from one source"; flow:established,to_server; pcre:"/(?:^|[\r\n\x00])(?:root|admin|user|guest|support|default|supervisor|ubnt|service)(?:\r\n|\r\x00|\n)/i"; threshold:type both, track by_src, count 10, seconds 60; classtype:attempted-user; sid:9000204; rev:1; metadata:mitre_technique_id T1110;)
+
+# --- RDP: many connection requests that carry a mstshash cookie (the username a client offers) from one source.
+# Suricata cannot compare the requests with each other, so this counts them. Add your RDP port if it is not 3389.
+alert tcp any any -> $HOME_NET 3389 (msg:"UNINVITED RDP connection request burst with mstshash cookie from one source"; flow:established,to_server; content:"|03 00|"; depth:2; content:"Cookie|3a| mstshash="; nocase; threshold:type both, track by_src, count 20, seconds 60; classtype:attempted-recon; sid:9000211; rev:1; metadata:mitre_technique_id T1110;)
+
+# --- SSH: client version strings, sent in the first packet of the connection.
+# Nmap's SSH hostkey script identifies itself in its banner.
+alert tcp any any -> $HOME_NET [22,2222] (msg:"UNINVITED SSH client banner Nmap hostkey scan"; flow:established,to_server; content:"SSH-2.0-Nmap-SSH2-Hostkey"; depth:25; classtype:network-scan; sid:9000221; rev:1;)
+
+# These libraries are also used by ordinary automation, so only a burst from one source is worth a look.
+alert tcp any any -> $HOME_NET [22,2222] (msg:"UNINVITED SSH library client banner burst from one source"; flow:established,to_server; content:"SSH-2.0-"; depth:8; pcre:"/^SSH-2\.0-(?:Go|libssh|libssh2_|paramiko)/"; threshold:type both, track by_src, count 5, seconds 60; classtype:attempted-recon; sid:9000222; rev:1;)

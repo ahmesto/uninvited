@@ -1,0 +1,97 @@
+/* Uninvited Intel: /consoles/sessions. The number strip, an opened session's terminal pane,
+   then the sessions table with the machine filter and the pager.
+   Markup from uninvited/pages_sessions.py; the shared pieces (strip, panel, table, chips,
+   protocol tag, empty state) come from consoles.css and intel.css (the intel_kit strip and
+   table), the pane from term.css. */
+@layer pages {
+  .ss > * + * { margin-top: var(--s-6, 24px); }
+  .ss .section-h { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4, 16px); flex-wrap: wrap; margin-bottom: var(--s-3, 12px); }
+  .ss .ik-tbl { overflow-x: auto; max-width: 100%; }
+  .ss .section-h > div { flex: 1 1 320px; min-width: 0; }
+
+  /* machine filter: real links */
+  .ss-filter ul { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 2px; list-style: none;
+    border: 1px solid var(--n-line); border-radius: var(--r-1); background: var(--n-0); max-width: 100%; }
+  .ss-filter a { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 4px;
+    font-size: var(--fs-12); color: var(--t-3); text-decoration: none; }
+  .ss-filter a:hover { color: var(--t-1); }
+  .ss-filter a[aria-current="page"] { background: var(--n-4); color: var(--t-1); }
+  .ss-filter a:focus-visible, .ss-pager a:focus-visible, .ss-open:focus-visible, .ss-close:focus-visible {
+    outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* flags: what visitors did, in the signal ink, as text not colour alone */
+  .ss-flags { white-space: normal; }
+  .ss-flag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; margin: 1px 4px 1px 0;
+    border-radius: 4px; border: 1px solid var(--signal-line); background: var(--signal-wash);
+    color: var(--signal-text); font: var(--fw-medium) 10.5px/1 var(--font-mono); white-space: nowrap; }
+
+  .ss-open, .ss-close { color: var(--t-2); text-underline-offset: 3px; white-space: nowrap; }
+  .ss-open:hover, .ss-close:hover { color: var(--t-1); }
+
+  /* pager */
+  .ss-pager { display: flex; align-items: center; gap: var(--s-3, 12px); flex-wrap: wrap; }
+  .ss-pager a { color: var(--t-2); }
+
+  /* the opened session */
+  .ss-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+  .ss-pane { margin-top: var(--s-3, 12px); min-width: 0; }
+  .ss-pane .term-bar { flex-wrap: wrap; row-gap: 6px; }
+  .ss-session .empty { margin-top: var(--s-3, 12px); }
+
+  /* phone only */
+  .ss-all, .ss-narrow { display: none; }
+
+  /* Phones (under 768 px): two-line rows (time, machine, visitor, Open; then the first command
+     and the day), the first ten rows with a "Show all" link that targets itself, a two-column
+     strip and a shorter opened pane. The counts per row stay in the opened session. */
+  @media (max-width: 767px) {
+    .ss > * + * { margin-top: var(--s-5, 20px); }
+    .ss-wide { display: none; }
+    .ss-narrow { display: inline; }
+    .ss-pane .term-screen.term-h-500 { height: 320px; }
+    /* a wrapped pane bar: the replay button's 40 px area (term.css) clears the line above and the foot */
+    .ss-pane .term-bar { row-gap: 18px; padding-bottom: 6px; }
+    .ss-pane .term-btn { z-index: 4; }
+
+    .ss .ss-t, .ss .ss-t tbody { display: block; width: auto; }
+    .ss .ss-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .ss .ss-t tr {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0;
+      padding: 8px 0; border-bottom: 1px solid var(--n-line);
+    }
+    .ss .ss-t tr:last-child { border-bottom: 0; }
+    .ss .ss-t tr::after { content: ""; order: 5; flex-basis: 100%; height: 0; }
+    .ss .ss-t td, .ss .ss-t.dense td {
+      display: block; height: auto; padding: 0; border: 0; width: auto; max-width: none;
+      white-space: nowrap; font-size: var(--fs-12); background: none;
+    }
+    .ss .ss-t td::before { content: none; }
+    .ss .ss-t td[data-label="Started, UTC"] { display: contents; }
+    .ss .ss-t td[data-label="Started, UTC"] .t1 { order: 1; font-family: var(--font-mono); }
+    .ss .ss-t td[data-label="Machine"] { order: 2; }
+    .ss .ss-t td[data-label="Visitor"] { order: 3; }
+    .ss .ss-t td[data-label="Transcript"] { order: 4; margin-left: auto; }
+    /* "Open" keeps its place but takes a 40 px tall tap area (the negative margin cancels the padding) */
+    .ss .ss-t a.ss-open { display: inline-block; padding: 14px 12px; margin: -14px -12px; }
+    /* the visitor link the same way, 40 px tall in place; the machine filter links 40 px tall */
+    .ss .ss-t a.ip { display: inline-block; padding: 12px 0; margin: -12px 0; }
+    .ss-filter a { height: 40px; }
+    .ss .ss-t td.ss-flags { order: 6; }
+    .ss .ss-t td.ss-flags:has(> .dim) { display: none; }
+    .ss .ss-t td.clip { order: 7; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .ss .ss-t td.clip > * { white-space: nowrap; }
+    .ss .ss-t td[data-label="Started, UTC"] .dim { order: 8; font-family: var(--font-mono); font-size: 11px; }
+    .ss .ss-t td[data-label="Length"], .ss .ss-t td[data-label="Lines"],
+    .ss .ss-t td[data-label="Distinct commands"], .ss .ss-t td[data-label="Runs"] { display: none; }
+    .ss .ss-t tbody tr:hover > td:first-child { box-shadow: none; }
+
+    .ss:not(:has(#ss-all:target)) .ss-t tbody tr:nth-child(n+11) { display: none; }
+    .ss-all { display: flex; padding: 0; border-top: 1px solid var(--n-line); }   /* the line is .m-tog */
+    .ss-all:target { display: none; }
+    a.ss-all.m-tog { min-height: 44px; }
+    /* the opened session: the visitor link grows into the space around its line, "Close" is a
+       44 px line of its own */
+    .ss-meta a.ip { display: inline-flex; align-items: center; min-height: 40px; margin-block: -10px; }
+    .ss-session .ss-close { display: inline-flex; align-items: center; min-height: 44px; }
+  }
+}

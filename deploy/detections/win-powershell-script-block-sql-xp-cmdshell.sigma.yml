@@ -1,0 +1,38 @@
+title: PowerShell script runs xp_cmdshell against a SQL Server
+id: 9be3b7db-2af1-4bc9-889b-97fc0782d064
+status: experimental
+description: >
+  Basis: the SQL Server decoy (uninvited/sqlcommon.py, dialect mssql) records xp_cmdshell as command execution.
+  Scripts that attack or administer SQL Server from PowerShell send it through Invoke-Sqlcmd or through a
+  SqlConnection and SqlCommand pair, and a script block log keeps the text even when the command line was
+  built at run time. Written from what the decoy models, emulated and not run in a real SIEM. Needs
+  PowerShell script block logging (event 4104) turned on.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1505.001
+logsource:
+  category: ps_script
+  product: windows
+detection:
+  sql_client:
+    ScriptBlockText|contains:
+      - 'Invoke-Sqlcmd'
+      - 'System.Data.SqlClient'
+      - 'SqlCommand'
+      - 'Microsoft.Data.SqlClient'
+  command_execution:
+    ScriptBlockText|contains:
+      - 'xp_cmdshell'
+      - 'sp_oacreate'
+  condition: sql_client and command_execution
+falsepositives:
+  - Administration scripts that use xp_cmdshell on purpose. Look at who runs them and from where.
+level: high
+fields:
+  - ScriptBlockText
+  - Path

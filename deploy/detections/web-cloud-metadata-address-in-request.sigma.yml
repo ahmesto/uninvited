@@ -1,0 +1,50 @@
+title: Cloud instance metadata address inside a web request
+id: 37522648-12a0-4237-b57b-682fa5904cc4
+status: experimental
+description: >
+  Basis: the container API decoy (uninvited/cloudpot.py) answers the metadata paths of AWS (v1 and v2 token),
+  Google and Azure with invented role credentials and records "Cloud Credential Theft". Attackers do not
+  usually reach a metadata service directly; they make a vulnerable web application fetch it for them
+  (server-side request forgery), so the address shows up inside a request to the application. A request that
+  carries the link-local metadata address, in plain, hexadecimal, decimal or IPv6-mapped form, has no ordinary
+  reason to exist. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.credential-access
+  - attack.t1552.005
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: webserver
+detection:
+  in_query:
+    cs-uri-query|contains:
+      - '169.254.169.254'
+      - '169.254.170.2'
+      - 'metadata.google.internal'
+      - '100.100.100.200'
+      - 'fd00:ec2::254'
+      - '0xa9fea9fe'
+      - '2852039166'
+      - '::ffff:a9fe:a9fe'
+  in_path:
+    cs-uri-stem|contains:
+      - '169.254.169.254'
+      - 'metadata.google.internal'
+      - '100.100.100.200'
+      - '0xa9fea9fe'
+      - '2852039166'
+  condition: in_query or in_path
+falsepositives:
+  - Application security scanners and penetration tests that probe for request forgery on purpose.
+  - Documentation or code-hosting pages that discuss the address, if the log includes full page URLs.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - cs-uri-query
+  - sc-status

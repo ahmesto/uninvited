@@ -11,14 +11,18 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextvars
+import hashlib
 import logging
 import re
+import secrets
 import time
 from typing import Any
 from collections.abc import Awaitable, Callable
 
-from . import dnp3, droppers, enip, intel, modbus, payload, personas, s7, tlsfp
-from .core import Knock
+from . import (mssqlpot, mysqlpot, pgpot, portalpot, cloudpot, dnp3, droppers, elasticpot, enip, intel, linuxshell, llmpot, modbus, mongopot, nemesiis, payload,
+               personas, rdp_nla, redispot, s7, tlsfp)
+from .core import (LEDGER, RUNTIME, Conn, Knock, artifact_list, artifact_meta, carry_artifacts, persona_of, reply_delay, session_files,
+                   shown_text, step_extras, typing_stats)
 
 log = logging.getLogger("uninvited.listen")
 
@@ -31,6 +35,9 @@ CONN_TIMEOUT = 20
 # a ContextVar gives every handler a private copy without threading a counter
 # through every converse() signature.
 _emitted: contextvars.ContextVar = contextvars.ContextVar("emitted", default=None)
+# The connection being served (core.Conn): its id, its event counter and its byte counts.
+_conn: contextvars.ContextVar = contextvars.ContextVar("conn", default=None)
+MAX_MARKS = 4096      # reads remembered toward one line's typing statistics
 
 
 def _printable(raw: bytes, limit: int = 128) -> str:
@@ -46,20 +53,54 @@ class LineReader:
         self.reader = reader
         self.timeout = timeout
         self.buf = b""
+        self.conn = None            # core.Conn: counts the bytes read
+        self.tap = None             # tap(buf, chunk) -> buf: a terminal between the socket and the line (Telnet)
+        self.marks: list[tuple[float, int]] = []        # (when, bytes) of each read that fed the line being read
+        self.last_marks: list[tuple[float, int]] = []   # the same for the line readline returned last
 
-    async def readline(self) -> bytes | None:
-        while b"\n" not in self.buf:
+    def _got(self, chunk: bytes) -> None:
+        if self.conn is not None:
+            self.conn.bytes_in += len(chunk)
+
+    def _line_done(self) -> None:
+        self.last_marks = self.marks
+        self.marks = [(self.marks[-1][0], len(self.buf))] if self.buf and self.marks else []
+
+    async def readline(self, eof: bool = False) -> bytes | None:
+        """The next line without its end. With `eof`, a Ctrl-D (0x04) typed on an empty line comes back as
+        b"\\x04" at once, the way a terminal reports end of input; one typed after other text is dropped."""
+        while True:
+            if eof and b"\x04" in self.buf:
+                at = self.buf.index(b"\x04")
+                head = self.buf[:at]
+                if b"\n" not in head:
+                    if not strip_iac(head).strip():
+                        self.buf = self.buf[at + 1:]
+                        self._line_done()
+                        return b"\x04"
+                    self.buf = head + self.buf[at + 1:]
+                    continue
+            if b"\n" in self.buf:
+                break
             if len(self.buf) >= MAX_LINE:
+                if len(self.buf) > MAX_LINE:
+                    LEDGER.drop("line_truncated", getattr(self.conn, "proto", "ALL"))
                 line, self.buf = self.buf[:MAX_LINE], b""
+                self._line_done()
                 return line
             chunk = await asyncio.wait_for(self.reader.read(512), self.timeout)
             if not chunk:
                 if self.buf:
                     line, self.buf = self.buf, b""
+                    self._line_done()
                     return line
                 return None
-            self.buf += chunk
+            self._got(chunk)
+            if len(self.marks) < MAX_MARKS:
+                self.marks.append((time.monotonic(), len(chunk)))
+            self.buf = self.tap(self.buf, chunk) if self.tap is not None else self.buf + chunk
         line, _, self.buf = self.buf.partition(b"\n")
+        self._line_done()
         return line.rstrip(b"\r")
 
     async def peek(self, n: int, wait: float = 3.0) -> bytes:
@@ -75,6 +116,7 @@ class LineReader:
                 raise
             if not chunk:
                 break
+            self._got(chunk)
             self.buf += chunk
         return self.buf[:n]
 
@@ -89,6 +131,7 @@ class LineReader:
                 break
             if not chunk:
                 break
+            self._got(chunk)
             out += chunk
         return out
 
@@ -97,6 +140,9 @@ class Listener:
     """Base class. Subclasses implement converse()."""
 
     proto = "TCP"
+    max_seconds = CONN_TIMEOUT + 10      # the longest one connection may last
+    sessions = False                     # True: every event carries the connection id (sid) and a sequence number
+    ledger = LEDGER                      # where drops and session rows are left for the store (core.Ledger)
 
     def __init__(self, cfg: dict[str, Any], emit: EmitFn, limiter: asyncio.Semaphore):
         self.cfg = cfg
@@ -104,6 +150,8 @@ class Listener:
         self.limiter = limiter
         self.port = int(cfg["port"])
         self.server: asyncio.AbstractServer | None = None
+
+    close_wait = 5.0      # seconds a connection's close may take before it is left to the transport
 
     async def start(self, host: str) -> None:
         self.server = await asyncio.start_server(self._wrap, host, self.port)
@@ -125,21 +173,38 @@ class Listener:
         counter = _emitted.get()
         if counter is not None:
             counter[0] += 1
-        await self._emit(knock)
+        await self._deliver(knock)
+
+    async def _deliver(self, knock: Knock) -> None:
+        """Hand one event to the funnel. One that could not be recorded is counted before the error goes on."""
+        if self.sessions and knock.sid is None:
+            conn = _conn.get()
+            if conn is not None:
+                conn.stamp(knock)
+        try:
+            await self._emit(knock)
+        except Exception:
+            self.ledger.drop("emit_failed", knock.proto)
+            raise
 
     async def _wrap(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         peer = writer.get_extra_info("peername")
         ip, port = (peer[0], peer[1]) if peer else ("0.0.0.0", 0)
         if self.limiter.locked():
+            self.ledger.drop("max_connections", self.proto)      # turned away unanswered: counted, not recorded
             writer.close()
             return
         counter = [0]
         _emitted.set(counter)
+        conn = Conn(self.proto, ip, port, self.ledger)
+        _conn.set(conn)
+        lines = LineReader(reader)
+        lines.conn = conn
         async with self.limiter:
             try:
                 await asyncio.wait_for(
-                    self.converse(LineReader(reader), writer, ip, port),
-                    CONN_TIMEOUT + 10,
+                    self.converse(lines, writer, ip, port),
+                    self.max_seconds,
                 )
             except (TimeoutError, ConnectionError, asyncio.IncompleteReadError):
                 pass
@@ -149,19 +214,23 @@ class Listener:
                 # A connection that sent nothing is a port scan, and scans are
                 # most of what a honeypot sees. Record it rather than dropping
                 # it just because no credentials showed up.
+                conn.close("error")       # a session its decoy did not finish itself (it does, on every path it knows)
                 if counter[0] == 0:
                     try:
-                        await self._emit(self.knock(
+                        await self._deliver(self.knock(
                             ip, port,
                             lines=[("probe", "port scan, no data sent")],
                             detail={"scan": True},
                         ))
                     except Exception:
-                        pass
+                        log.debug("could not record a silent connection from %s", ip, exc_info=True)
                 try:
                     writer.close()
-                    await writer.wait_closed()
-                except (ConnectionError, OSError):
+                    # Bounded: after start_tls (the RDP login) a client that drops mid-handshake leaves
+                    # wait_closed() waiting on a future nothing resolves. The task was then thrown away
+                    # still pending ("Task was destroyed but it is pending", stage88 journal).
+                    await asyncio.wait_for(writer.wait_closed(), self.close_wait)
+                except (ConnectionError, OSError, TimeoutError):
                     pass
 
     async def converse(self, lines: LineReader, writer, ip: str, port: int) -> None:
@@ -172,6 +241,9 @@ class Listener:
 
     @staticmethod
     async def send(writer: asyncio.StreamWriter, data: bytes) -> None:
+        conn = _conn.get()
+        if conn is not None:
+            conn.bytes_out += len(data)
         writer.write(data)
         await writer.drain()
 
@@ -179,6 +251,12 @@ class Listener:
 # --------------------------------------------------------------------- telnet
 
 IAC = 0xFF
+
+
+def escape_iac(data: bytes) -> bytes:
+    """Text on its way to a Telnet client: a literal byte 255 is sent twice (IAC IAC), as a real telnetd
+    does, so a binary file printed to the terminal is not read as option negotiation."""
+    return data.replace(b"\xff", b"\xff\xff") if b"\xff" in data else data
 
 
 def strip_iac(raw: bytes) -> bytes:
@@ -198,32 +276,271 @@ def strip_iac(raw: bytes) -> bytes:
     return bytes(out)
 
 
+def hides_input(sess) -> bool:
+    """True while the pretend shell waits for a password (a login to a neighbour): not echoed."""
+    nested = getattr(sess, "nested", None)
+    return nested is not None and getattr(nested, "stage", "") == "password"
+
+
+class TelnetTerminal:
+    """What a Telnet server's terminal does with bytes as they arrive (LineReader.tap), once the server
+    has said it will echo: it shows each typed character (never one of a password), ends a line on
+    Enter however the client sends it (CR LF, CR NUL or a bare CR or LF), applies Backspace, and takes
+    option negotiation out of the text. A client that sends whole lines and ignores negotiation, which
+    is most loaders, reads exactly as before, and sees its line echoed as a real device echoes it.
+    A client that answers DONT ECHO is not echoed to."""
+
+    def __init__(self, writer=None, conn=None):
+        self.writer, self.conn = writer, conn
+        self.echo = True            # off when the client refuses it
+        self.hidden = False         # a password is being typed
+        self.backspaces = self.ctrl_c = 0
+        self._state = 0             # 0 text, 1 after IAC, 2 after IAC WILL/WONT/DO/DONT, 3 in a subnegotiation, 4 IAC inside one
+        self._verb = 0
+        self._after_cr = False
+        self._esc = 0               # bytes of an escape sequence (an arrow key) still to skip
+
+    def __call__(self, buf: bytes, chunk: bytes) -> bytes:
+        out = bytearray(buf)
+        shown = bytearray()
+        for b in chunk:
+            if self._state == 1:
+                if b in (251, 252, 253, 254):
+                    self._state, self._verb = 2, b
+                elif b == 250:
+                    self._state = 3
+                elif b == IAC:                      # IAC IAC: a data byte 255, as the protocol sends one
+                    self._state = 0
+                    out.append(IAC)
+                else:
+                    self._state = 0
+                    if b == 244:                    # Interrupt Process: what a client sends for Ctrl-C
+                        self._interrupt(out)
+                continue
+            if self._state == 2:
+                if b == 1 and self._verb == 254:    # DONT ECHO: the client shows its own typing
+                    self.echo = False
+                elif b == 1 and self._verb == 253:  # DO ECHO
+                    self.echo = True
+                self._state = 0
+                continue
+            if self._state == 3:
+                if b == IAC:
+                    self._state = 4
+                continue
+            if self._state == 4:
+                self._state = 0 if b == 240 else 3
+                continue
+            if b == IAC:
+                self._state = 1
+                continue
+            if self._after_cr:
+                self._after_cr = False
+                if b in (0, 10):
+                    continue                        # the LF or NUL that follows a CR
+            if self._esc:
+                self._esc -= 1
+                continue
+            if b in (13, 10):
+                self._after_cr = b == 13
+                out.append(10)
+                shown += b"\r\n"
+            elif b in (8, 127):
+                self.backspaces += 1
+                if out and out[-1] != 10:
+                    last = out.pop()
+                    while (last & 0xC0) == 0x80 and out and out[-1] != 10:
+                        last = out.pop()            # the rest of a multi-byte character
+                    if not self.hidden:
+                        shown += b"\x08 \x08"
+            elif b == 3:
+                self._interrupt(out)
+            elif b == 27:
+                self._esc = 2                       # an arrow key or similar: skip it
+            elif b >= 32 or b in (4, 9):
+                out.append(b)
+                if b != 4 and not self.hidden:
+                    shown.append(b)
+        if shown and self.echo and self.writer is not None:
+            try:
+                self.writer.write(bytes(shown))
+                if self.conn is not None:
+                    self.conn.bytes_out += len(shown)
+            except Exception:
+                pass
+        return bytes(out)
+
+    def _interrupt(self, out: bytearray) -> None:
+        """Ctrl-C: what was typed on this line is thrown away and the line ends now, as a line that is
+        only the Ctrl-C (the shell answers ^C and a fresh prompt)."""
+        self.ctrl_c += 1
+        while out and out[-1] != 10:
+            out.pop()
+        out += b"\x03\n"
+
+    def take_counts(self) -> tuple[int, int]:
+        counts = (self.backspaces, self.ctrl_c)
+        self.backspaces = self.ctrl_c = 0
+        return counts
+
+
 class TelnetListener(Listener):
     proto = "TNET"
+    sessions = True
+    max_seconds = 300            # a visitor who got a shell may stay a few minutes
+    # Every command is handed on; what is stored of a flood is decided per address (core.ShellGate).
+
+    async def send_text(self, writer: asyncio.StreamWriter, data: bytes) -> None:
+        """Text for the visitor's terminal (everything but our own option negotiation)."""
+        await self.send(writer, escape_iac(data))
 
     async def converse(self, lines, writer, ip, port):
-        banner = self.cfg.get("banner", "\r\nUbuntu 22.04.5 LTS\r\n")
-        # Refuse the client's option offers, then act like a login prompt.
-        await self.send(writer, bytes([IAC, 252, 1, IAC, 252, 3]))
-        await self.send(writer, banner.encode() + b"\r\n")
+        who = persona_of(ip, "tnet")           # the machine this visitor is shown, where the shell has one
+        banner = str(getattr(who, "login_banner", None) or self.cfg.get("banner", "\r\nUbuntu 22.04.5 LTS\r\n"))
+        login_prompt = str(getattr(who, "login_prompt", None) or f"{linuxshell.HOST} login: ")
+        password_prompt = str(getattr(who, "password_prompt", None) or "Password: ")
+        term = TelnetTerminal(writer, _conn.get())
+        lines.tap = term
+        # As telnetd does: the server echoes (so a typed password is never shown) and works a character
+        # at a time. A client that ignores this and sends whole lines is read the same way.
+        await self.send(writer, bytes([IAC, 251, 1, IAC, 251, 3]))
+        await self.send_text(writer, banner.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8", "replace") + b"\r\n")
+        shell = bool(self.cfg.get("shell", True))
 
         attempts = 0
         while attempts < 3:
-            await self.send(writer, b"login: ")
+            term.hidden = False
+            await self.send_text(writer, login_prompt.encode("utf-8", "replace"))
             raw_user = await lines.readline()
             if raw_user is None:
                 break
-            await self.send(writer, b"Password: ")
+            term.hidden = True
+            await self.send_text(writer, password_prompt.encode("utf-8", "replace"))
             raw_pass = await lines.readline()
+            term.hidden = False
             if raw_pass is None:
                 raw_pass = b""
 
             user = strip_iac(raw_user).decode("utf-8", "replace").strip()
             password = strip_iac(raw_pass).decode("utf-8", "replace").strip()
-            await self.emit(self.knock(ip, port, username=user, password=password))
             attempts += 1
+            let_in = shell and linuxshell.accept(user, password, attempts)
+            k = self.knock(ip, port, username=user, password=password)
+            if let_in:
+                k.lines = [("login", "accepted, shell opened")]
+                k.detail = {"login": "accepted", "emulated": "linux-shell"}
+            await self.emit(k)
             await asyncio.sleep(1.0)
-            await self.send(writer, b"\r\nLogin incorrect\r\n")
+            if let_in:
+                await self.shell(lines, writer, ip, port, user, password=password, who=who)
+                return
+            await self.send_text(writer, b"\r\nLogin incorrect\r\n\r\n")
+
+    async def shell(self, lines, writer, ip, port, user, password=None, who=None):
+        """The pretend Linux box. Reads a line, answers from linuxshell, records the command."""
+        conn = _conn.get()
+        if conn is None:                                  # called without a connection around it (a test)
+            conn = Conn(self.proto, ip, port, self.ledger)
+            _conn.set(conn)
+        term = getattr(lines, "tap", None)
+        term = term if isinstance(term, TelnetTerminal) else None
+        sess = linuxshell.SESSIONS.get(ip, linuxshell.shell_user(user), "telnet", time.time())
+        who = who or persona_of(ip, "tnet")
+        conn.open(user=user, password=password, auth="password", login_ok=True,
+                  persona=getattr(who, "name", None), arch=getattr(who, "arch", None))
+        lines.timeout = 60
+        # What the shell prints is a str of bytes where it is binary (an ELF header read with dd or hexdump):
+        # out_bytes puts exactly those bytes on the wire. A line end still goes out as CR LF, as a terminal sends it.
+        crlf = lambda t: linuxshell.out_bytes(t.replace("\r\n", "\n").replace("\n", "\r\n"))      # noqa: E731
+        base_ms = self.cfg.get("reply_delay_ms", RUNTIME.get("reply_delay_ms", 0))
+        reason = "client_closed"
+        interrupted = False                               # the last thing the visitor sent was Ctrl-C
+        try:
+            await self.send_text(writer, b"\r\n" + crlf(linuxshell.motd(sess)) + b"\r\n" + sess.prompt().encode())
+            while not sess.closed:
+                if term is not None:
+                    term.hidden = hides_input(sess)
+                raw = await lines.readline(eof=True)
+                if raw is None:
+                    reason = "ctrl_c" if interrupted else "client_closed"
+                    return
+                if raw == b"\x04":                            # Ctrl-D: leave an inner shell, or end the login session
+                    if sess.shells:
+                        step = linuxshell.shell("exit", sess)
+                        await self.send_text(writer, crlf(step["out"]) + sess.prompt().encode())
+                        continue
+                    sess.closed = True
+                    reason = "ctrl_d"
+                    return
+                ctrl_c = b"\x03" in raw or bytes([IAC, 244]) in raw
+                if ctrl_c and (sess.pending or not strip_iac(raw).strip()):
+                    sess.pending = None                       # Ctrl-C ends a here-document that is still open
+                    interrupted = True
+                    if term is not None:
+                        term.take_counts()
+                    await self.send_text(writer, b"^C\r\n" + sess.prompt().encode())
+                    continue
+                interrupted = False
+                # One character per byte, as the shell keeps bytes (linuxshell.out_bytes): a byte above 0x7f a
+                # visitor sends reaches a file they write unchanged. The record shows it as text (shown_text).
+                # (The terminal above has already taken option negotiation out, so a byte 255 left here is data.)
+                typed = bytes(b for b in raw if b >= 32 or b == 9) if term is not None else strip_iac(raw)
+                cmd = typed.decode("latin-1").strip()
+                if not cmd and not sess.pending:
+                    await self.send_text(writer, sess.prompt().encode())
+                    continue                                  # (inside a here-document a blank line is part of the body)
+                typing = typing_stats(getattr(lines, "last_marks", None) or [], *(term.take_counts() if term is not None else (0, 0)))
+                typing["keys"] = len(cmd)
+                step = linuxshell.shell(cmd, sess)
+                conn.commands += 1
+                if step.get("family"):
+                    conn.family = str(step["family"])[:40]
+                # Every line is handed on; what is stored of a flood is decided at the one funnel
+                # (core.ShellGate), which counts what it leaves out. The shell answers either way.
+                await self.emit(self.command_knock(ip, port, sess, step, typing=typing))
+                wait = reply_delay(step, base_ms)
+                if wait > 0:
+                    await asyncio.sleep(wait)                 # the shell's hint, and the owner's pause for loaders
+                if sess.closed:
+                    reason = "exit"                           # the shell ends a session only when the visitor leaves it
+                    return
+                await self.send_text(writer, crlf(step["out"]) + sess.prompt().encode())
+            reason = "exit"
+        except TimeoutError:
+            reason = "idle_timeout"
+            raise
+        except asyncio.CancelledError:
+            reason = "time_limit"                             # max_seconds ran out (or the service is stopping)
+            raise
+        except (ConnectionError, OSError):
+            reason = "error"
+            raise
+        finally:
+            try:
+                for art in session_files(sess):
+                    self.ledger.artifact(art, ip, self.proto, conn.sid)
+            except Exception:
+                log.debug("could not read the files of a session from %s", ip, exc_info=True)
+            conn.close(reason)
+
+    def command_knock(self, ip, port, sess, step, typing=None):
+        cmd = shown_text(step["cmd"])
+        detail = {"shell": [{"cmd": cmd, "out": shown_text(step["out"][:600]), "honey": step["honey"], "prompt": step["prompt"],
+                             "intents": nemesiis.intents(cmd), "fetch": step.get("fetch") or [], "persist": step.get("persist") or [], "reuse": bool(step.get("reuse")), "reuse_label": str(step.get("reuse_label") or "")[:40]}],
+                  "emulated": "linux-shell"}
+        entry = detail["shell"][0]
+        entry.update(step_extras(step))
+        if typing:
+            entry["typing"] = typing
+        arts = artifact_list(step.get("artifacts"))
+        if arts:
+            detail["artifacts"] = artifact_meta(arts)
+        k = self.knock(ip, port, username=sess.user,
+                       lines=[("shell", cmd[:200])],
+                       detail=detail)
+        k.artifacts = arts
+        k.droppers = list(droppers.extract(step["cmd"]))
+        return k
 
 
 # ------------------------------------------------------------------------ ftp
@@ -231,14 +548,52 @@ class TelnetListener(Listener):
 
 class FtpListener(Listener):
     proto = "FTP"
+    sessions = True
+    MAX_EMITS = 40
+
+    FEAT = "211-Features:\r\n EPRT\r\n EPSV\r\n MDTM\r\n PASV\r\n REST STREAM\r\n SIZE\r\n TVFS\r\n UTF8\r\n211 End"
 
     async def converse(self, lines, writer, ip, port):
         banner = self.cfg.get("banner", "220 (vsFTPd 3.0.5)")
         await self.send(writer, banner.encode() + b"\r\n")
+        try:
+            await self._dialogue(lines, writer, ip, port)
+        except TimeoutError:
+            try:
+                await self.send(writer, b"421 Timeout.\r\n")      # vsftpd's idle-session answer
+            except (ConnectionError, OSError):
+                pass
+
+    async def _dialogue(self, lines, writer, ip, port):
+        """The conversation, with the session row (opened when a login is accepted) closed on every way out."""
+        conn = _conn.get()
+        if conn is None:                                  # called without a connection around it (a test)
+            conn = Conn(self.proto, ip, port, self.ledger)
+            _conn.set(conn)
+        why = ["client_closed"]
+        try:
+            await self._talk(lines, writer, ip, port, conn, why)
+        except TimeoutError:
+            why[0] = "idle_timeout"
+            raise
+        except asyncio.CancelledError:
+            why[0] = "time_limit"
+            raise
+        except (ConnectionError, OSError):
+            why[0] = "error"
+            raise
+        finally:
+            conn.close(why[0])
+
+    async def _talk(self, lines, writer, ip, port, conn, why):
+        shell = bool(self.cfg.get("shell", True))
 
         user = ""
         commands = 0
-        while commands < 12:
+        tries = 0
+        sess = None
+        sent = 0
+        while commands < (60 if sess else 12):
             raw = await lines.readline()
             if raw is None:
                 return
@@ -247,26 +602,95 @@ class FtpListener(Listener):
             verb, _, arg = line.partition(" ")
             verb = verb.upper()
 
+            if sess is not None:
+                conn.commands += 1
+                if verb not in ("NOOP", "QUIT"):
+                    if sent < self.MAX_EMITS:
+                        sent += 1
+                        k = self.knock(ip, port, username=user, lines=[("ftp", line[:200])],
+                                       detail={"ftp": line[:300], "emulated": "ftp-session"})
+                        await self.emit(k)
+                    else:
+                        self.ledger.drop("ftp_emit_cap", self.proto)      # answered, not recorded: counted
+                if verb == "QUIT":
+                    await self.send(writer, b"221 Goodbye.\r\n")
+                    why[0] = "quit"
+                    return
+                await self.send(writer, self.after_login(sess, verb, arg.strip()).encode() + b"\r\n")
+                continue
+
             if verb == "USER":
                 user = arg.strip()
                 await self.send(writer, b"331 Please specify the password.\r\n")
+            elif verb == "PASS" and not user:
+                # A password with no USER before it: still worth recording, answered as vsftpd does.
+                await self.emit(self.knock(ip, port, password=arg.strip()))
+                await self.send(writer, b"503 Login with USER first.\r\n")
             elif verb == "PASS":
-                await self.emit(
-                    self.knock(ip, port, username=user, password=arg.strip())
-                )
+                tries += 1
+                let_in = shell and linuxshell.accept(user, arg.strip(), tries)
+                k = self.knock(ip, port, username=user, password=arg.strip())
+                if let_in:
+                    k.lines = [("login", "accepted")]
+                    k.detail = {"login": "accepted", "emulated": "ftp-session"}
+                await self.emit(k)
                 await asyncio.sleep(0.8)
-                await self.send(writer, b"530 Login incorrect.\r\n")
+                if let_in:
+                    sess = linuxshell.SESSIONS.get(ip, linuxshell.shell_user(user), "ftp", time.time())
+                    conn.open(user=user, password=arg.strip(), auth="password", login_ok=True)
+                    await self.send(writer, b"230 Login successful.\r\n")
+                else:
+                    await self.send(writer, b"530 Login incorrect.\r\n")
             elif verb == "AUTH":
                 await self.send(writer, b"530 Please login with USER and PASS.\r\n")
             elif verb == "SYST":
                 await self.send(writer, b"215 UNIX Type: L8\r\n")
             elif verb == "FEAT":
-                await self.send(writer, b"211-Features:\r\n UTF8\r\n211 End\r\n")
+                await self.send(writer, self.FEAT.encode() + b"\r\n")
             elif verb == "QUIT":
                 await self.send(writer, b"221 Goodbye.\r\n")
+                why[0] = "quit"
                 return
             else:
                 await self.send(writer, b"530 Please login with USER and PASS.\r\n")
+        why[0] = "command_limit"
+
+    @staticmethod
+    def after_login(sess, verb: str, arg: str) -> str:
+        """vsFTPd's answers once logged in. No data connection is ever opened, so a listing or a
+        transfer is answered as a failed data connection, which is what a firewalled server does."""
+        if verb == "PWD" or verb == "XPWD":
+            return f'257 "{sess.cwd}" is the current directory'
+        if verb in ("CWD", "XCWD", "CDUP"):
+            target = ".." if verb == "CDUP" else arg
+            path = linuxshell._path(sess, target)
+            if linuxshell._is_dir(sess, path) and linuxshell._can(sess, path):
+                sess.cwd = path
+                return "250 Directory successfully changed."
+            return "550 Failed to change directory."
+        if verb == "TYPE":
+            return "200 Switching to Binary mode." if arg.upper().startswith("I") else "200 Switching to ASCII mode."
+        if verb == "SYST":
+            return "215 UNIX Type: L8"
+        if verb == "FEAT":
+            return FtpListener.FEAT
+        if verb in ("PASV", "EPSV", "PORT", "EPRT", "LIST", "NLST", "MLSD", "RETR", "STOR", "APPE", "STOU"):
+            return "425 Failed to establish connection." if verb not in ("LIST", "NLST", "MLSD", "RETR", "STOR", "APPE", "STOU") else "425 Use PORT or PASV first."
+        if verb in ("DELE", "RMD", "XRMD", "MKD", "XMKD", "RNFR", "RNTO"):
+            return "550 Permission denied." if sess.user != "root" else {"MKD": "257 Directory created.", "XMKD": "257 Directory created."}.get(verb, "250 Operation successful.")
+        if verb == "SIZE":
+            path = linuxshell._path(sess, arg)
+            text = linuxshell._read(sess, path)
+            return f"213 {len(text)}" if text is not None else "550 Could not get file size."
+        if verb == "NOOP":
+            return "200 NOOP ok."
+        if verb == "OPTS":
+            return "200 Always in UTF8 mode."
+        if verb == "SITE":
+            return "500 Unknown SITE command."
+        if verb == "USER" or verb == "PASS":
+            return "230 Already logged in."
+        return "500 Unknown command."
 
 
 # ----------------------------------------------------------------------- smtp
@@ -275,36 +699,122 @@ class FtpListener(Listener):
 class SmtpListener(Listener):
     proto = "SMTP"
 
+    # Postfix 3.6 on Ubuntu 22.04. The idle timeout is held by this listener's own LineReader, and
+    # max_seconds is lifted so the wrapper does not cut a 60 s wait short.
+    IDLE_SECONDS = 60
+    max_seconds = 120
+    MAX_COMMANDS = 20
+    MAX_ERRORS = 10
+    MAX_BODY_LINES = 200
+    MAIL_ARG = re.compile(r"^FROM:\s*(?:<([^<>]*)>|([^\s<>]+))", re.I)
+    RCPT_ARG = re.compile(r"^TO:\s*(?:<([^<>]*)>|([^\s<>]+))", re.I)
+    KNOWN_LOCAL = frozenset({"root", "postmaster"})
+
+    @staticmethod
+    def _host(banner: str) -> str:
+        parts = banner.split()
+        return parts[1] if len(parts) > 1 else "mail.local"
+
+    def _local_domains(self, host: str) -> set[str]:
+        names = {host.lower(), "localhost", "localhost.localdomain"}
+        parent = host.partition(".")[2].lower()
+        if "." in parent:
+            names.add(parent)
+        return names
+
+    def _classify(self, address: str, host: str) -> str:
+        """'relay' for a foreign domain, 'ok' for root and postmaster here, else 'unknown'."""
+        local, _, domain = address.strip("<> ").rpartition("@")
+        if not local:
+            local, domain = domain, ""
+        if domain and domain.lower() not in self._local_domains(host):
+            return "relay"
+        return "ok" if local.lower() in self.KNOWN_LOCAL else "unknown"
+
+    def ehlo_reply(self, host: str) -> bytes:
+        return (f"250-{host}\r\n250-PIPELINING\r\n250-SIZE 10240000\r\n250-VRFY\r\n"
+                "250-AUTH PLAIN LOGIN\r\n250-AUTH=PLAIN LOGIN\r\n"
+                "250-ENHANCEDSTATUSCODES\r\n250-8BITMIME\r\n250-DSN\r\n250-SMTPUTF8\r\n250 CHUNKING\r\n").encode()
+
     async def converse(self, lines, writer, ip, port):
         banner = self.cfg.get("banner", "220 mail.local ESMTP Postfix (Ubuntu)")
+        host = self._host(banner)
+        lines.timeout = self.IDLE_SECONDS
         await self.send(writer, banner.encode() + b"\r\n")
+        try:
+            await self._dialogue(lines, writer, ip, port, host)
+        except TimeoutError:
+            try:
+                await self.send(writer, f"421 4.4.2 {host} Error: timeout exceeded\r\n".encode())
+            except (ConnectionError, OSError):
+                pass
 
+    async def _dialogue(self, lines, writer, ip, port, host):
         helo = ""
         mail_from = ""
+        in_mail = False
+        attempted = 0                     # RCPT commands seen in this transaction
+        accepted: list[str] = []
         commands = 0
-        while commands < 20:
+        errors = 0
+        verb = ""
+
+        async def say(text: str) -> None:
+            nonlocal errors
+            if text[:1] in "45":
+                errors += 1
+            await self.send(writer, text.encode() + b"\r\n")
+
+        def reset() -> None:
+            nonlocal mail_from, in_mail, attempted, accepted
+            mail_from, in_mail, attempted, accepted = "", False, 0, []
+
+        while True:
+            if commands >= self.MAX_COMMANDS or errors >= self.MAX_ERRORS:
+                await self.send(writer, f"421 4.7.0 {host} Error: too many errors after {verb or 'CONNECT'} from [{ip}]\r\n".encode())
+                return
             raw = await lines.readline()
             if raw is None:
                 return
             commands += 1
             line = raw.decode("utf-8", "replace").strip()
             verb, _, arg = line.partition(" ")
-            verb = verb.upper()
+            verb = verb.upper()[:12]
+            arg = arg.strip()
 
             if verb in ("EHLO", "HELO"):
-                helo = arg.strip()[:80]
-                await self.send(
-                    writer,
-                    b"250-mail.local\r\n250-PIPELINING\r\n"
-                    b"250-AUTH LOGIN PLAIN\r\n250 8BITMIME\r\n",
-                )
+                if not arg:
+                    await say(f"501 Syntax: {verb} hostname")
+                    continue
+                helo = arg[:80]
+                reset()
+                if verb == "EHLO":
+                    await self.send(writer, self.ehlo_reply(host))
+                else:
+                    await say(f"250 {host}")
             elif verb == "AUTH":
-                await self._auth(lines, writer, ip, port, arg.strip(), helo)
+                await self._auth(lines, writer, ip, port, arg, helo)
             elif verb == "MAIL":
-                mail_from = arg[5:].strip("<> ")[:120] if arg[:5].upper() == "FROM:" else arg[:120]
-                await self.send(writer, b"250 2.1.0 Ok\r\n")
+                if in_mail:
+                    await say("503 5.5.1 Error: nested MAIL command")
+                    continue
+                m = self.MAIL_ARG.match(arg)
+                if not m:
+                    await say("501 5.5.4 Syntax: MAIL FROM:<address>")
+                    continue
+                mail_from = (m.group(1) if m.group(1) is not None else m.group(2))[:120]
+                in_mail = True
+                await say("250 2.1.0 Ok")
             elif verb == "RCPT":
-                rcpt = arg[3:].strip("<> ")[:120] if arg[:3].upper() == "TO:" else arg[:120]
+                if not in_mail:
+                    await say("503 5.5.1 Error: need MAIL command")
+                    continue
+                m = self.RCPT_ARG.match(arg)
+                if not m:
+                    await say("501 5.5.4 Syntax: RCPT TO:<address>")
+                    continue
+                rcpt = (m.group(1) if m.group(1) is not None else m.group(2))[:120]
+                attempted += 1
                 # An open-relay probe. Worth logging on its own.
                 await self.emit(
                     self.knock(
@@ -318,14 +828,61 @@ class SmtpListener(Listener):
                         detail={"helo": helo, "mail_from": mail_from, "rcpt_to": rcpt},
                     )
                 )
-                await self.send(writer, b"554 5.7.1 Relay access denied\r\n")
-            elif verb == "QUIT":
-                await self.send(writer, b"221 2.0.0 Bye\r\n")
-                return
+                verdict = self._classify(rcpt, host)
+                if verdict == "ok":
+                    accepted.append(rcpt)
+                    await say("250 2.1.5 Ok")
+                elif verdict == "relay":
+                    await say(f"454 4.7.1 <{rcpt}>: Relay access denied")
+                else:
+                    await say(f"550 5.1.1 <{rcpt}>: Recipient address rejected: User unknown in local recipient table")
             elif verb == "DATA":
-                await self.send(writer, b"554 5.5.1 Error: no valid recipients\r\n")
+                if not in_mail:
+                    await say("503 5.5.1 Error: need MAIL command")
+                elif not attempted:
+                    await say("503 5.5.1 Error: need RCPT command")
+                elif not accepted:
+                    await say("554 5.5.1 Error: no valid recipients")
+                else:
+                    await self.send(writer, b"354 End data with <CR><LF>.<CR><LF>\r\n")
+                    body: list[str] = []
+                    for _ in range(self.MAX_BODY_LINES):
+                        row = await lines.readline()
+                        if row is None:
+                            return
+                        if row == b".":
+                            break
+                        body.append(row.decode("utf-8", "replace"))
+                    text = "\n".join(body)[:4000]
+                    await self.emit(self.knock(
+                        ip, port,
+                        lines=[("probe", "mail submitted"), ("mail from", mail_from or "<empty>"),
+                               ("rcpt to", ", ".join(accepted)[:120]), ("body", _printable(text.encode(), 160))],
+                        detail={"helo": helo, "mail_from": mail_from, "rcpt_to": accepted, "mail_body": text},
+                    ))
+                    await say("250 2.0.0 Ok: queued as " + secrets.token_hex(5).upper())
+                    reset()
+            elif verb in ("RSET", "NOOP"):
+                if verb == "RSET":
+                    reset()
+                await say("250 2.0.0 Ok")
+            elif verb == "VRFY":
+                if not arg:
+                    await say("501 5.5.4 Syntax: VRFY address")
+                    continue
+                who = arg.strip("<> ")[:120]
+                verdict = self._classify(who, host)
+                if verdict == "ok":
+                    await say(f"252 2.0.0 {who}")
+                elif verdict == "relay":
+                    await say(f"454 4.7.1 <{who}>: Relay access denied")
+                else:
+                    await say(f"550 5.1.1 <{who}>: Recipient address rejected: User unknown in local recipient table")
+            elif verb == "QUIT":
+                await say("221 2.0.0 Bye")
+                return
             else:
-                await self.send(writer, b"502 5.5.2 Error: command not recognized\r\n")
+                await say("502 5.5.2 Error: command not recognized")
 
     @staticmethod
     def _b64(raw: bytes) -> str:
@@ -338,6 +895,9 @@ class SmtpListener(Listener):
         mech, _, inline = arg.partition(" ")
         mech = mech.upper()
         user = password = ""
+        if not mech:
+            await self.send(writer, b"501 5.5.4 Syntax: AUTH mechanism\r\n")
+            return
 
         if mech == "PLAIN":
             blob = inline.strip()
@@ -368,7 +928,9 @@ class SmtpListener(Listener):
             )
         )
         await asyncio.sleep(0.8)
-        await self.send(writer, b"535 5.7.8 Error: authentication failed\r\n")
+        # Postfix echoes the last SASL challenge after the colon: the password prompt for LOGIN, nothing for PLAIN.
+        tail = "UGFzc3dvcmQ6" if mech == "LOGIN" else ""
+        await self.send(writer, f"535 5.7.8 Error: authentication failed: {tail}\r\n".encode())
 
 
 # ----------------------------------------------------------------------- http
@@ -440,6 +1002,9 @@ HTTP_SIGNATURES: list[tuple[re.Pattern, str, str]] = [
      "Dependency File Hunt", "source code disclosure"),
     (re.compile(r"/(metrics|debug/pprof|debug/vars|server-status|prometheus)(/|\?|\s|$)", re.I),
      "Metrics Endpoint Probe", "config disclosure"),
+    # Looking for IIS or ASP.NET: default pages, the framework's debug pages, old FrontPage paths.
+    (nemesiis.IIS_PROBE, nemesiis.PROBE_NAME, "reconnaissance"),
+    (nemesiis.ASPX, nemesiis.PROBE_NAME, "reconnaissance"),
     # A shell command smuggled into a request: a download tool, a shell, or a command that
     # reads a secret file. Last of the specific rules, so a named exploit keeps its name.
     (re.compile(r"(?:[;|&`=]|\$\()\s*(?:/\S{0,40}/)?(?:wget|curl|tftp|ftpget|busybox|chmod|nc|bash|sh)\s"
@@ -463,6 +1028,67 @@ PERSONA_PURPOSE = {
     "LLM Endpoint Abuse": "resource abuse",
     "RTSP Stream Probe": "camera hijack",
 }
+
+
+MAX_JA3_TEXT = 2000      # characters kept of the text a JA3 is the MD5 of
+
+
+def _signature_algorithms(record: bytes) -> list[int]:
+    """The signature_algorithms extension (13) of the ClientHello in one TLS record, in the order sent.
+    tlsfp.parse_client_hello does not keep it and JA4 needs it. Every length is checked; anything that
+    does not parse gives an empty list."""
+    try:
+        body = record[5:5 + int.from_bytes(record[3:5], "big")]
+        hello = body[4:4 + int.from_bytes(body[1:4], "big")]
+        pos = 2 + 32
+        pos += 1 + hello[pos]
+        pos += 2 + int.from_bytes(hello[pos:pos + 2], "big")
+        pos += 1 + hello[pos]
+        if pos + 2 > len(hello):
+            return []
+        end = min(len(hello), pos + 2 + int.from_bytes(hello[pos:pos + 2], "big"))
+        pos += 2
+        seen = 0
+        while pos + 4 <= end and seen < tlsfp.MAX_ITEMS:
+            kind, size = int.from_bytes(hello[pos:pos + 2], "big"), int.from_bytes(hello[pos + 2:pos + 4], "big")
+            data = hello[pos + 4:pos + 4 + size]
+            pos += 4 + size
+            seen += 1
+            if kind == 0x000D and len(data) >= 2:
+                algs = data[2:2 + int.from_bytes(data[:2], "big")]
+                return [int.from_bytes(algs[i:i + 2], "big") for i in range(0, min(len(algs) - 1, 2 * tlsfp.MAX_ITEMS), 2)]
+    except (IndexError, ValueError):
+        pass
+    return []
+
+
+def ja4(hello, record: bytes = b"") -> str | None:
+    """The JA4 fingerprint (FoxIO) of a ClientHello over TCP, from the fields tlsfp parsed plus the
+    signature algorithms read from the same record: t<version><sni><ciphers><extensions><alpn>, then 12
+    hex of the SHA-256 of the sorted cipher list, then 12 hex of the SHA-256 of the sorted extensions
+    (without SNI and ALPN) and the signature algorithms as sent. GREASE values are left out throughout.
+    None for a hello with nothing to fingerprint."""
+    try:
+        grease = tlsfp.GREASE
+        ciphers = [c for c in hello.ciphers if c not in grease]
+        exts = [e for e in hello.extensions if e not in grease]
+        if not ciphers and not exts:
+            return None
+        versions = [v for v in (hello.versions or []) if v not in grease]
+        version = {0x0304: "13", 0x0303: "12", 0x0302: "11", 0x0301: "10", 0x0300: "s3", 0x0002: "s2"}.get(
+            max(versions) if versions else hello.version, "00")
+        first = hello.alpn[0] if hello.alpn else ""
+        alpn = (first[0] + first[-1]) if first and first[0].isalnum() and first[-1].isalnum() else "00"
+        head = f"t{version}{'d' if 0 in hello.extensions else 'i'}{min(len(ciphers), 99):02d}{min(len(exts), 99):02d}{alpn}"
+        short = lambda text: hashlib.sha256(text.encode()).hexdigest()[:12]      # noqa: E731
+        part_b = short(",".join(f"{c:04x}" for c in sorted(ciphers))) if ciphers else "0" * 12
+        rest = sorted(e for e in exts if e not in (0x0000, 0x0010))
+        sigs = [a for a in _signature_algorithms(record) if a not in grease]
+        text = ",".join(f"{e:04x}" for e in rest) + ("_" + ",".join(f"{a:04x}" for a in sigs) if sigs else "")
+        part_c = short(text) if exts else "0" * 12
+        return f"{head}_{part_b}_{part_c}"
+    except Exception:
+        return None
 
 
 class HttpListener(Listener):
@@ -531,6 +1157,9 @@ class HttpListener(Listener):
             text = droppers.decode(req.path, req.headers, req.body)
         if drops is None:
             drops = droppers.extract(text)
+        # NemesIIS is read from the request as sent: its path is longer than the capped copy.
+        if nemesiis.detect_request(req) is not None:
+            return nemesiis.EXPLOIT_NAME, "remote code execution"
         haystack = (req.path + " " + " ".join(req.headers.values()) + " "
                     + req.body[:1024].decode("utf-8", "replace"))
         if text != haystack:
@@ -578,6 +1207,10 @@ class HttpListener(Listener):
         detail = {"method": "TLS", "path": "", "exploit": "TLS Handshake on Plain HTTP",
                   "purpose": "reconnaissance", "ja3": digest, "tls_version": hello.version,
                   "ciphers": len(hello.ciphers), "body_len": 0}
+        detail["ja3_text"] = tlsfp.ja3_string(hello)[:MAX_JA3_TEXT]
+        four = ja4(hello, record)
+        if four:
+            detail["ja4"] = four
         if hello.sni:
             feed_lines.insert(3, ("sni", hello.sni))
             detail["sni"] = hello.sni
@@ -595,12 +1228,40 @@ class HttpListener(Listener):
         req = await self.read_request(lines)
         if req is None:
             return
+        req.peer = ip
+        if cloudpot.looks_like_metadata(req.path, req.headers):
+            # A forwarded or SSRF request for the cloud instance-metadata service: one invented role answers it
+            # everywhere (cloudpot.py), and the theft is named for what it is.
+            data, rec = cloudpot.respond("metadata", req)
+            knock = self.knock(ip, port, username=rec["username"], password=rec["password"], lines=rec["lines"],
+                               detail=rec["detail"], raw=req.raw,
+                               raw_sig=payload.signature(req.method, req.path, req.body))
+            knock.droppers = list(rec["droppers"])
+            carry_artifacts(knock, rec)
+            await self.emit(knock)
+            await self.send(writer, data)
+            return
         text = droppers.decode(req.path, req.headers, req.body)
         drops = droppers.extract(text)
         exploit, purpose = self.classify(req, text, drops)
         reply, extra, label = self.respond(req)
         if label:
             exploit, purpose = label, PERSONA_PURPOSE.get(label, "abuse")
+        if exploit == nemesiis.EXPLOIT_NAME:
+            hit = nemesiis.detect_request(req)
+            if hit is not None:
+                evidence = {"features": list(hit.features), "path_len": hit.path_len,
+                            "intents": nemesiis.intents(text + " " + req.target),
+                            "assembly": nemesiis.assembly(req.target),
+                            "commands": nemesiis.commands(req)}
+                loader = nemesiis.stager(req)
+                if loader:
+                    # A stager has no command to answer. Keep what it is and where it points, and give the
+                    # address to the dropper tables like any other download address (recorded, never fetched).
+                    evidence["stager"] = loader[0]
+                    if loader[1] is not None and len(drops) < droppers.MAX_URLS and all(d.url != loader[1].url for d in drops):
+                        drops = [*drops, loader[1]]
+                extra = {**extra, "nemesiis": evidence}
         await self.log_request(req, ip, port, exploit, purpose, extra, drops)
         await self.send(writer, reply.render(self.server_banner()))
 
@@ -618,6 +1279,9 @@ class HttpListener(Listener):
                 feed_lines.append((shown, str(extra[key])[:90]))
         for d in drops[:2]:
             feed_lines.append(("dropper", f"{d.host}:{d.port}/{d.file}"[:90]))
+        evidence = extra.get("nemesiis")
+        if isinstance(evidence, dict):
+            feed_lines.append(("signs", "+".join(evidence.get("features", []))[:90]))
         agent = req.headers.get("user-agent")
         if agent:
             feed_lines.append(("agent", agent[:90]))
@@ -670,15 +1334,73 @@ class RdpListener(Listener):
         if raw[:2] != b"\x03\x00":
             feed_lines = [("probe", "malformed TPKT"), ("bytes", _printable(raw[:32], 48))]
 
-        await self.emit(
-            self.knock(ip, port, username=user, lines=feed_lines,
-                       detail={"first_bytes": raw[:32].hex()})
-        )
-        # X.224 negotiation failure: SSL_NOT_ALLOWED_BY_SERVER.
-        await self.send(
-            writer,
-            b"\x03\x00\x00\x13\x0e\xd0\x00\x00\x124\x00\x03\x00\x08\x00\x02\x00\x00\x00",
-        )
+        wants = rdp_nla.requested_protocols(raw)
+        names: dict[str, str] = {}
+        nla = bool(self.cfg.get("nla", True) and wants is not None and wants & rdp_nla.PROTOCOL_HYBRID)
+        # One knock per connection: the cookie and the NLA names are merged into it. A bare
+        # handshake (no cookie, no names) is a scan and must not count as engagement.
+        def build(got: dict[str, str]) -> Knock:
+            detail: dict = {"first_bytes": raw[:32].hex()}
+            who, shown = user, list(feed_lines)
+            if got:
+                who = got.get("user") or user
+                shown.append(("login", "NLA: account name received, password not asked for"))
+                for key in ("domain", "workstation"):
+                    if got.get(key):
+                        shown.append((key, got[key]))
+                detail["nla"] = got
+            if not user and not got:
+                detail["scan"] = True
+            return self.knock(ip, port, username=who, lines=shown, detail=detail)
+
+        if nla:
+            try:
+                names = await self.nla(lines, writer, ip, port)
+            except asyncio.CancelledError:
+                # A client that stalls after the X.224 confirm gets cut off by the connection limit: the
+                # cookie it already sent is still recorded (one knock), then the cancellation goes on.
+                if user:
+                    try:
+                        await self.emit(build({}))
+                    except Exception:
+                        log.debug("could not record an RDP cookie from %s", ip, exc_info=True)
+                raise
+            except Exception:
+                names = {}
+        await self.emit(build(names))
+        if names:
+            await self.send(writer, rdp_nla.ts_request_logon_failure())
+            return
+        if nla:
+            return
+        if raw[:2] != b"\x03\x00":
+            return                    # not RDP at all: a real server just hangs up on garbage
+        # X.224 negotiation failure. A server that insists on NLA says so (HYBRID_REQUIRED_BY_SERVER) to a
+        # client that offered only TLS or standard RDP; one with NLA switched off keeps the old answer.
+        code = rdp_nla.HYBRID_REQUIRED_BY_SERVER if self.cfg.get("nla", True) else rdp_nla.SSL_NOT_ALLOWED_BY_SERVER
+        await self.send(writer, rdp_nla.negotiation_failure(code))
+
+    async def nla(self, lines, writer, ip, port):
+        """Take the client through TLS and the NTLM exchange far enough to read its account, domain and
+        computer name. Returns the names (empty if none arrived). The names are the only thing kept."""
+        await self.send(writer, rdp_nla.confirm(rdp_nla.PROTOCOL_HYBRID))
+        await writer.start_tls(rdp_nla.tls_context(self.cfg.get("cert_dir") or None))
+        reader = lines.reader
+        names: dict[str, str] = {}
+        for _ in range(3):
+            data = await asyncio.wait_for(reader.read(8192), 10)
+            if not data:
+                break
+            found = rdp_nla.find_ntlm(data)
+            if found is None:
+                continue
+            kind, msg = found
+            if kind == 1:
+                await self.send(writer, rdp_nla.ts_request_with_token(rdp_nla.challenge()))
+            elif kind == 3:
+                names = rdp_nla.authenticate_names(msg)
+                break
+        return names
 
 
 # ------------------------------------------------------------------------ smb
@@ -864,22 +1586,47 @@ class SipUdpProtocol(asyncio.DatagramProtocol):
         self.guard = guard or UdpGuard()
         self.transport: asyncio.DatagramTransport | None = None
         self._pending: set[asyncio.Task] = set()
+        self.ledger = LEDGER
+
+    def admit(self, ip: str) -> bool:
+        """Whether this datagram is looked at. One over a limit is dropped unanswered, and counted."""
+        if len(self._pending) >= self.MAX_PENDING:
+            self.ledger.drop("sip_udp_backlog", "SIP")
+            return False
+        if not self.guard.allow(ip):
+            self.ledger.drop("sip_udp_rate", "SIP")
+            return False
+        return True
+
+    def record(self, knock: Knock) -> None:
+        """Record in the background. A recording that fails is logged and counted, never lost quietly."""
+        task = asyncio.get_running_loop().create_task(self.emit(knock))
+        self._pending.add(task)       # a task nobody refers to can be collected mid-run
+        task.add_done_callback(self._recorded)
+
+    def _recorded(self, task: asyncio.Task) -> None:
+        self._pending.discard(task)
+        if task.cancelled():
+            self.ledger.drop("emit_cancelled", "SIP")
+        elif task.exception() is not None:
+            log.warning("SIP datagram not recorded: %r", task.exception())
+            self.ledger.drop("emit_failed", "SIP")
 
     def connection_made(self, transport):
         self.transport = transport
 
     def datagram_received(self, data: bytes, addr):
-        if len(self._pending) >= self.MAX_PENDING or not self.guard.allow(addr[0]):
+        if not self.admit(addr[0]):
             return
+        if len(data) > 4096:
+            self.ledger.drop("datagram_truncated", "SIP")
         method, headers = parse_sip(data[:4096])
         user, feed_lines, detail = sip_knock("udp", method, headers)
         knock = Knock(
             proto="SIP", ip=addr[0], port=addr[1],
             username=user, lines=feed_lines, detail=detail,
         )
-        task = asyncio.get_running_loop().create_task(self.emit(knock))
-        self._pending.add(task)       # a task nobody refers to can be collected mid-run
-        task.add_done_callback(self._pending.discard)
+        self.record(knock)
         if self.transport is not None and len(SIP_REFUSAL) < len(data):
             self.transport.sendto(SIP_REFUSAL, addr)
 
@@ -930,6 +1677,8 @@ class ModbusListener(Listener):
             if write or logged < self.MAX_READS_LOGGED:
                 logged += 0 if write else 1
                 await self.emit(self._request_knock(ip, port, unit, pdu, info))
+            else:
+                self.ledger.drop("ics_read_cap", self.proto)      # answered, not recorded: counted
             await asyncio.wait_for(
                 self.send(writer, modbus.frame(tid, unit, result.pdu)),
                 self.WRITE_TIMEOUT,
@@ -1024,6 +1773,8 @@ class S7Listener(Listener):
             if info["write"] or logged < self.MAX_READS_LOGGED:
                 logged += 0 if info["write"] else 1
                 await self.emit(self._request_knock(ip, port, body[3:], info))
+            else:
+                self.ledger.drop("ics_read_cap", self.proto)
             await self._write(writer, s7.cotp_data(result.reply))
 
     async def _write(self, writer, data: bytes) -> None:
@@ -1094,6 +1845,8 @@ class EnipListener(Listener):
             if info["write"] or logged < self.MAX_READS_LOGGED:
                 logged += 0 if info["write"] else 1
                 await self.emit(self._request_knock(ip, port, raw + payload, info))
+            else:
+                self.ledger.drop("ics_read_cap", self.proto)
             if result.reply is not None:
                 await asyncio.wait_for(self.send(writer, result.reply), self.WRITE_TIMEOUT)
             if result.close:
@@ -1170,6 +1923,8 @@ class Dnp3Listener(Listener):
             elif info["write"] or logged < self.MAX_READS_LOGGED:
                 logged += 0 if info["write"] else 1
                 await self.emit(self._request_knock(ip, port, raw + wire, info))
+            else:
+                self.ledger.drop("ics_read_cap", self.proto)
             if result.reply:
                 await asyncio.wait_for(self.send(writer, result.reply), self.WRITE_TIMEOUT)
 
@@ -1246,6 +2001,20 @@ class RouterListener(HttpListener):
         return reply, extra, None
 
 
+class IisListener(HttpListener):
+    """A Windows web server running IIS and classic ASP.NET: what NemesIIS (CVE-2026-142748)
+    attacks. The spotlight on the page reads what this decoy and the generic web decoy record."""
+
+    proto = "IIS"
+
+    def server_banner(self) -> str:
+        return self.cfg.get("server", personas.IIS_SERVER)
+
+    def respond(self, req):
+        reply, extra = personas.iis(req, self.cfg)
+        return reply, extra, None
+
+
 class McpListener(HttpListener):
     """An AI tool server (Model Context Protocol) and the model endpoints scanners
     look for beside it."""
@@ -1257,6 +2026,308 @@ class McpListener(HttpListener):
 
     def respond(self, req):
         return personas.mcp(req, self.cfg)
+
+
+class LlmListener(HttpListener):
+    """An exposed AI model server: Ollama by default, `flavor:` llamacpp or vllm. The whole answer and the
+    record come from llmpot.py; this reads the request, emits the knock and sends the reply."""
+
+    proto = "LLM"
+
+    def server_banner(self) -> str:
+        return self.cfg.get("server", "")            # Ollama sends no Server header
+
+    async def read_request(self, lines):
+        # The base reader keeps about 3.5 KB of body. A chat with a system prompt is larger, so read up
+        # to llmpot.MAX_BODY here (the stored raw copy is still capped by payload.MAX_RAW).
+        req = await super().read_request(lines)
+        if req is None:
+            return None
+        try:
+            declared = int(req.headers.get("content-length", "0"))
+        except ValueError:
+            declared = 0
+        have = len(req.body)
+        if declared > have:
+            req.body += await lines.take(min(declared, llmpot.MAX_BODY) - have)
+        return req
+
+    async def converse(self, lines, writer, ip, port):
+        if await self.tls_hello(lines, ip, port):
+            return
+        req = await self.read_request(lines)
+        if req is None:
+            return
+        flavor = str(self.cfg.get("flavor", "ollama"))
+        status, headers, body, rec = llmpot.handle(req.method, req.path, req.headers, req.body, ip, flavor)
+        text = droppers.decode(req.path, req.headers, req.body)
+        drops = droppers.extract(text)
+        lines_out = list(rec["lines"])
+        for d in drops[:2]:
+            lines_out.append(("dropper", f"{d.host}:{d.port}/{d.file}"[:90]))
+        detail = dict(rec["detail"])
+        if drops:
+            detail["droppers"] = [d.url for d in drops]
+        knock = self.knock(ip, port, username=req.user, password=req.password, lines=lines_out, detail=detail,
+                           raw=req.raw, raw_sig=payload.signature(req.method, req.path, req.body))
+        knock.droppers = list(drops)
+        await self.emit(knock)
+        if rec["delay"]:
+            await asyncio.sleep(rec["delay"])
+        content_type = next((v for k, v in headers if k.lower() == "content-type"), "text/plain")
+        extra = [(k, v) for k, v in headers if k.lower() != "content-type"]
+        await self.send(writer, personas.Reply(status, body, content_type, headers=extra).render(self.server_banner()))
+
+
+class _DbListener(Listener):
+    """Shared by the stream database decoys. `session()` builds the per-connection state machine; it only
+    parses and answers, and what a visitor sends is never run (see dbkit.py)."""
+
+    max_seconds = 60                 # a client that keeps talking may hold the line this long
+
+    def session(self, ip):
+        raise NotImplementedError
+
+    async def converse(self, lines, writer, ip, port):
+        sess = self.session(ip)
+        try:
+            while True:
+                try:
+                    chunk = await asyncio.wait_for(lines.reader.read(4096), CONN_TIMEOUT)
+                except TimeoutError:
+                    break
+                if not chunk:
+                    break
+                res = sess.feed(chunk)
+                for rec in res.records:
+                    await self._emit_record(rec, ip, port, chunk)
+                if res.reply:
+                    await self.send(writer, res.reply)
+                if res.close:
+                    break
+        finally:
+            for rec in sess.finish():
+                await self._emit_record(rec, ip, port, b"")
+
+    async def _emit_record(self, rec, ip, port, raw):
+        raw = bytes(raw or b"")[:payload.MAX_RAW]
+        knock = self.knock(ip, port, username=rec["username"], password=rec["password"],
+                           lines=rec["lines"], detail=rec["detail"], raw=raw)
+        if raw:
+            # The first bytes are kept like a web request's: once per signature, counted after that.
+            knock.raw_sig = payload.signature(self.proto, "", raw)
+        knock.droppers = list(rec["droppers"])
+        carry_artifacts(knock, rec)
+        await self.emit(knock)
+
+
+class _SqlListener(Listener):
+    """Shared by the SQL decoys. `session()` builds the per-connection state machine; it only parses and
+    answers, and what a visitor sends is never run (see sqlcommon.py). One knock per connection."""
+
+    max_seconds = 60
+
+    def session(self, ip):
+        raise NotImplementedError
+
+    async def converse(self, lines, writer, ip, port):
+        sess = self.session(ip)
+        try:
+            first = sess.greeting()
+            if first:
+                await self.send(writer, first)
+            while not sess.closed:
+                try:
+                    chunk = await asyncio.wait_for(lines.reader.read(4096), CONN_TIMEOUT)
+                except TimeoutError:
+                    break
+                if not chunk:
+                    break
+                reply = sess.feed(chunk)
+                wait = sess.take_delay()
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                if reply:
+                    await self.send(writer, reply)
+        finally:
+            rec = sess.record()
+            if rec is not None:
+                raw = bytes(rec["raw"] or b"")[:payload.MAX_RAW]
+                knock = self.knock(ip, port, username=rec["username"], password=rec["password"], lines=rec["lines"],
+                                   detail=rec["detail"], raw=raw)
+                if raw:
+                    knock.raw_sig = payload.signature(self.proto, "", raw)
+                knock.droppers = list(rec["droppers"])
+                carry_artifacts(knock, rec)
+                await self.emit(knock)
+
+
+class MysqlListener(_SqlListener):
+    """MySQL on 3306. Options: flavor (mysql8, mysql57, mariadb), auth (native, sha2), accept (weak, none, any)."""
+
+    proto = "MYSQL"
+
+    def session(self, ip):
+        return mysqlpot.Session(ip, self.cfg)
+
+
+class PgListener(_SqlListener):
+    """PostgreSQL on 5432. Options: auth (md5, scram, password), accept."""
+
+    proto = "PGSQL"
+
+    def session(self, ip):
+        return pgpot.Session(ip, self.cfg)
+
+
+class MssqlListener(_SqlListener):
+    """SQL Server on 1433. Option: accept."""
+
+    proto = "MSSQL"
+
+    def session(self, ip):
+        return mssqlpot.Session(ip, self.cfg)
+
+
+class RedisListener(_DbListener):
+    """An open Redis. `requirepass:` makes a protected face (use the planted value)."""
+
+    proto = "REDIS"
+
+    def session(self, ip):
+        return redispot.Session(ip, self.cfg.get("requirepass") or None)
+
+
+class MongoListener(_DbListener):
+    """An open MongoDB. `auth: true` turns on the planted login (SCRAM works)."""
+
+    proto = "MONGO"
+
+    def session(self, ip):
+        return mongopot.Session(ip, auth=bool(self.cfg.get("auth", False)))
+
+
+class EsListener(HttpListener):
+    """An Elasticsearch node. `version:` "1.4.1" (default, the old node with the Groovy escape) or "7.17.9";
+    `auth: true` answers 401 until the planted login or key is sent."""
+
+    proto = "ES"
+
+    def server_banner(self) -> str:
+        return ""                                    # Elasticsearch sends no Server header
+
+    async def read_request(self, lines):
+        req = await super().read_request(lines)
+        if req is None:
+            return None
+        try:
+            declared = int(req.headers.get("content-length", "0"))
+        except ValueError:
+            declared = 0
+        have = len(req.body)
+        if declared > have:
+            req.body += await lines.take(min(declared, elasticpot.MAX_BODY) - have)
+        return req
+
+    async def converse(self, lines, writer, ip, port):
+        if await self.tls_hello(lines, ip, port):
+            return
+        req = await self.read_request(lines)
+        if req is None:
+            return
+        version = str(self.cfg.get("version", elasticpot.LEGACY))
+        status, headers, body, rec = elasticpot.handle(
+            req.method, req.path, req.headers, req.body, ip,
+            elasticpot.state_for(ip, time.time()), version, bool(self.cfg.get("auth", False)))
+        knock = self.knock(ip, port, username=rec["username"], password=rec["password"], lines=rec["lines"],
+                           detail=rec["detail"], raw=req.raw, raw_sig=payload.signature(req.method, req.path, req.body))
+        knock.droppers = list(rec["droppers"])
+        carry_artifacts(knock, rec)
+        await self.emit(knock)
+        content_type = next((v for k, v in headers if k.lower() == "content-type"), "application/json")
+        extra = [(k, v) for k, v in headers if k.lower() != "content-type"]
+        await self.send(writer, personas.Reply(status, body, content_type, headers=extra).render(self.server_banner()))
+
+
+PORTAL_TLS = frozenset({"fortigate", "pulse", "citrix", "sonicwall", "globalprotect", "owa", "qnap", "synology"})   # HTTPS in real life
+
+
+class PortalListener(HttpListener):
+    """Admin portal decoys. `service:` one of portalpot.PORTALS, or auto (picks by path and Host). The gateway,
+    mail and NAS products speak TLS, so those listen with a kept self-signed certificate (`tls: false` turns it off)."""
+
+    proto = "PORTAL"
+
+    def __init__(self, cfg, emit, limiter):
+        super().__init__(cfg, emit, limiter)
+        name = str(cfg.get("service", "auto")).lower()
+        self.service = portalpot.ALIASES.get(name, name)
+        self.tls = bool(cfg.get("tls", self.service in PORTAL_TLS))
+
+    async def start(self, host: str) -> None:
+        if not self.tls:
+            await super().start(host)
+            return
+        cn = portalpot.HOST_NAMES.get(self.service, "gateway") + "." + portalpot.DOMAIN
+        ctx = rdp_nla.tls_context(self.cfg.get("cert_dir") or None, cn=cn, files=(self.service + "_cert.pem", self.service + "_key.pem"),
+                                  windows=False)
+        self.server = await asyncio.start_server(self._wrap, host, self.port, ssl=ctx)
+        log.info("%-4s listening on %s:%d (TLS, %s)", self.proto, host, self.port, self.service)
+
+    async def converse(self, lines, writer, ip, port):
+        req = await self.read_request(lines)
+        if req is None:
+            return
+        req.peer = ip
+        data, rec = portalpot.respond(self.service, req)
+        knock = self.knock(ip, port, username=rec["username"], password=rec["password"], lines=rec["lines"],
+                           detail=rec["detail"], raw=req.raw, raw_sig=payload.signature(req.method, req.path, req.body))
+        knock.droppers = list(rec["droppers"])
+        carry_artifacts(knock, rec)
+        await self.emit(knock)
+        await self.send(writer, data)
+
+
+CLOUD_TLS_NAMES = {"kube": "kube-apiserver", "kubelet": "build-02"}      # the common name of each invented certificate
+
+
+class CloudListener(HttpListener):
+    """Docker, Kubernetes, kubelet, instance metadata and CI decoys, one surface per port. `service:` is
+    docker (default), kube, kubelet, metadata, jenkins, gitea or gitlab. cloudpot.py builds the whole reply
+    (the header order of each product) and names the request itself."""
+
+    proto = "CLOUD"
+
+    def __init__(self, cfg, emit, limiter):
+        super().__init__(cfg, emit, limiter)
+        name = str(cfg.get("service", "docker")).lower()
+        self.service = cloudpot.ALIASES.get(name, name)
+        # The cluster API and the kubelet speak TLS only, so a plain-text listener would never see a request.
+        self.tls = bool(cfg.get("tls", self.service in ("kube", "kubelet")))
+
+    async def start(self, host: str) -> None:
+        if not self.tls:
+            await super().start(host)
+            return
+        # The certificate is kept beside the others so it survives a restart, like a real server's.
+        ctx = rdp_nla.tls_context(self.cfg.get("cert_dir") or None, cn=CLOUD_TLS_NAMES.get(self.service, "kube-apiserver"),
+                                  files=(self.service + "_cert.pem", self.service + "_key.pem"), windows=False)
+        self.server = await asyncio.start_server(self._wrap, host, self.port, ssl=ctx)
+        log.info("%-4s listening on %s:%d (TLS, %s)", self.proto, host, self.port, self.service)
+
+    async def converse(self, lines, writer, ip, port):
+        req = await self.read_request(lines)
+        if req is None:
+            return
+        req.peer = ip
+        data, rec = cloudpot.respond(self.service, req)
+        knock = self.knock(ip, port, username=rec["username"], password=rec["password"], lines=rec["lines"],
+                           detail=rec["detail"], raw=req.raw,
+                           raw_sig=payload.signature(req.method, req.path, req.body))
+        knock.droppers = list(rec["droppers"])
+        carry_artifacts(knock, rec)
+        await self.emit(knock)
+        await self.send(writer, data)
 
 
 LISTENERS: dict[str, type[Listener]] = {
@@ -1273,5 +2344,25 @@ LISTENERS: dict[str, type[Listener]] = {
     "DNP3": Dnp3Listener,
     "CAM": CameraListener,
     "ROUTER": RouterListener,
+    "IIS": IisListener,
     "MCP": McpListener,
+    "LLM": LlmListener,
+    "CLOUD": CloudListener,
+    "REDIS": RedisListener,
+    "MONGO": MongoListener,
+    "ES": EsListener,
+    "PORTAL": PortalListener,
+    "MYSQL": MysqlListener,
+    "PGSQL": PgListener,
+    "MSSQL": MssqlListener,
 }
+
+
+# VNC and MQTT live in potlisteners.py (with the fuller SMB and SIP decoys, chosen by `rich: true`). The import is
+# at the end because that module needs the classes above, and it registers itself if it was imported first.
+try:
+    from .potlisteners import VncPotListener as _Vnc, MqttPotListener as _Mqtt
+    LISTENERS.setdefault("VNC", _Vnc)
+    LISTENERS.setdefault("MQTT", _Mqtt)
+except ImportError:
+    pass

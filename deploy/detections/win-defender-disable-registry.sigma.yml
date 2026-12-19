@@ -1,0 +1,29 @@
+title: Defender policy value set to turn it off
+id: 43c2246c-fe69-486d-9c36-4fa8c0988e03
+status: experimental
+description: >
+  Basis: the Windows decoy shell (uninvited/winshell.py) accepts reg add against a pretend registry, keeps
+  the value for the rest of that visit and writes it down. The registry_set twin of the process rule in this
+  folder: it sees the change even when it was made by something other than reg.exe. Written from what the
+  decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  category: registry_set
+  product: windows
+detection:
+  target:
+    TargetObject|endswith:
+      - '\Windows Defender\DisableAntiSpyware'
+      - '\Windows Defender\Real-Time Protection\DisableRealtimeMonitoring'
+  value:
+    Details: 'DWORD (0x00000001)'
+  condition: target and value
+falsepositives:
+  - A third-party security product that turns Defender off on purpose when it is installed.
+level: high

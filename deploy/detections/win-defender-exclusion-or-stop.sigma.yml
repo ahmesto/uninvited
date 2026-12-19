@@ -1,0 +1,46 @@
+title: Defender exclusion added or Defender turned off from the command line
+id: 5a7af1f1-e7c8-4433-92b8-9cdb47722700
+status: experimental
+description: >
+  Basis: the Windows decoy shell (uninvited/winshell.py) lists WinDefend among its services and answers a
+  stop or config change on it with access denied (it is marked protected, as on a host with Tamper
+  Protection); the command is still recorded. Registry writes made with reg add are kept for the rest of
+  that visit and written down. This rule covers three ways to weaken Defender from a command line: an exclusion or a
+  disabled real-time monitor through Add-MpPreference or Set-MpPreference, a stop or config change on the
+  WinDefend service, and reg add of DisableAntiSpyware. Written from what the decoy models, emulated and
+  not run in a real SIEM. Tamper Protection blocks some of these on a real host; the attempt is still
+  worth the alert.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  mppref:
+    CommandLine|contains:
+      - 'add-mppreference'
+      - 'set-mppreference'
+  mpoption:
+    CommandLine|contains:
+      - '-exclusionpath'
+      - '-exclusionextension'
+      - '-exclusionprocess'
+      - '-disablerealtimemonitoring'
+  service:
+    CommandLine|contains:
+      - 'stop windefend'
+      - 'config windefend'
+      - 'delete windefend'
+  regadd:
+    CommandLine|contains|all:
+      - ' add '
+      - 'disableantispyware'
+  condition: (mppref and mpoption) or service or regadd
+falsepositives:
+  - Administrators adding a Defender exclusion for a database or backup product; allow-list the account and parent.
+level: high

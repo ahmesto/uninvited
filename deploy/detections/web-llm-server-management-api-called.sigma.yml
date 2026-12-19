@@ -1,0 +1,45 @@
+title: Model management API called on an exposed LLM server
+id: 83099a89-64ba-45c5-8b9f-2bf9ff39b324
+status: experimental
+description: >
+  Basis: the AI model server decoy (uninvited/llmpot.py, an Ollama-style API) answers the management calls
+  (pull, create, push, copy, delete, blob upload) and records them as "LLM Model Management Abuse". On a real
+  server these calls let a stranger pull a model from a registry they control, bake a system prompt into a new
+  model, or remove yours. An Ollama server that is reachable from the internet needs no credentials for any of
+  them. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - attack.impact
+  - attack.t1496
+logsource:
+  category: webserver
+detection:
+  management:
+    cs-uri-stem:
+      - '/api/pull'
+      - '/api/create'
+      - '/api/push'
+      - '/api/copy'
+      - '/api/delete'
+  blob:
+    cs-uri-stem|startswith: '/api/blobs/'
+  mutating:
+    cs-method:
+      - 'POST'
+      - 'DELETE'
+      - 'HEAD'
+  condition: (management or blob) and mutating
+falsepositives:
+  - Administrators and tools that manage models over the API (the ollama command line, Open WebUI, deployment scripts). Scope the rule to client addresses outside your own ranges.
+  - A server that sits behind a reverse proxy logs the proxy as the client; use the forwarded address field.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - sc-status

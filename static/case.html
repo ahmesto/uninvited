@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--OG-->
+<title>Case file · {{brand}}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="/static/vendor/jetbrains-mono.css" rel="stylesheet">
+<style>
+:root{--bg:#0b0b0c;--text:#f2f2f0;--text2:#c4c4c8;--label:#8b8b90;--dim:#86868c;--rule:#1d1d20;--edge:#2a2a2e;--red:#ef4444;--amber:#f59e0b;--green:#4ade80;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+--rp-bg:#0b0b0c;--rp-bar:#131316;--rp-edge:#2a2a2e;--rp-text:#e8e8e6;--rp-out:#c4c4c8;--rp-dim:#86868c;--rp-accent:#ef4444;--rp-prompt:#4ade80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--text2);text-decoration:none;border-bottom:1px solid #3a3a3f}a:hover{color:var(--text)}.mono{font-family:var(--mono)}.dim{color:var(--dim)}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:0 28px;min-height:68px}
+.brand{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-weight:700;letter-spacing:2.5px;font-size:13px;color:var(--text);border:0}
+.brand i{display:inline-block;width:8px;height:15px;background:#dc2626}
+nav{display:flex;border:1px solid rgba(255,255,255,.07);border-radius:999px;background:#111114;padding:3px;gap:2px;font-size:13px}
+nav a{border:0;border-radius:999px;padding:7px 16px;color:#a1a1a8}nav a:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.cv{margin-left:auto;font-size:12.5px;border-bottom:1px solid #55555a}
+.wrap{max-width:2400px;margin:0 auto;padding:30px 28px 48px}
+.k{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--label)}
+h1{font-size:clamp(26px,3.2vw,40px);line-height:1.15;font-weight:600;letter-spacing:-.03em;margin:10px 0 10px}
+.who{color:var(--label);font-size:15px;margin:0 0 22px}.who a{color:var(--text2)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:20px;overflow:hidden}
+.stats>div{background:#111114;padding:18px 20px}.stats b{display:block;font-family:var(--mono);font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1}.stats b.hot{color:var(--red)}
+.stats span{display:block;margin-top:8px;font-size:12.5px;color:var(--label)}
+.blk{margin-top:20px;border:1px solid rgba(255,255,255,.07);border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#151519,#0e0e11)}
+.hd{padding:11px 20px;border-bottom:1px solid var(--rule);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text2)}.hd span{margin-left:10px;color:var(--dim);letter-spacing:0;text-transform:none;font-weight:400}
+.bd{padding:14px 20px 18px}.bd p{font-size:15px;line-height:1.7;margin:0 0 12px;max-width:80ch}.bd p:last-child{margin-bottom:0}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:grid;grid-template-columns:92px 14px 1fr;gap:0 12px;padding:9px 0;border-bottom:1px solid #161618;align-items:baseline}.tl li:last-child{border:0}
+.tl .t{font-family:var(--mono);font-size:12.5px;color:var(--label)}.tl .d{width:9px;height:9px;border-radius:50%;background:var(--dim);align-self:center}
+.tl .hot .d{background:var(--red)}.tl .warn .d{background:var(--amber)}.tl .info .d{background:var(--text2)}
+.tl .ti{font-weight:600}.tl .tx{color:var(--text2)}.tl .day{display:block;padding:12px 0 2px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);border:0}
+ul.pl{margin:0;padding:0;list-style:none}ul.pl li{padding:8px 0;border-bottom:1px solid #161618;display:flex;gap:12px;align-items:baseline}ul.pl li:last-child{border:0}
+.chip{flex:none;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--edge);border-radius:999px;padding:2px 9px;color:var(--text2)}.chip.hot{color:var(--red);border-color:#7f1d1d}
+.tech{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.tech span{font-size:12.5px;border:1px solid var(--edge);border-radius:8px;padding:4px 10px;color:var(--text2)}
+.share{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start}.share img{width:100%;height:auto;border-radius:12px;border:1px solid var(--edge)}
+.btn{display:inline-block;font:inherit;font-size:13px;color:var(--text);background:transparent;border:1px solid var(--edge);border-radius:999px;padding:7px 16px;cursor:pointer;margin:0 8px 8px 0}.btn:hover{background:rgba(255,255,255,.07)}
+.fine{font-size:12.5px;line-height:1.6;color:var(--dim)}
+.state{padding:60px 0;text-align:center;color:var(--label);font-size:16px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:12px 28px;font-size:11px;color:var(--dim)}
+@media (max-width:760px){.stats{grid-template-columns:1fr 1fr}.share{grid-template-columns:1fr}.tl li{grid-template-columns:70px 12px 1fr}header,.wrap,footer{padding-left:16px;padding-right:16px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{body{background:#fff;color:#000}.blk,.stats{background:#fff;border-color:#bbb}.stats>div{background:#fff}.btn,nav,.share img{display:none}.rp-screen{height:auto!important}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="/">{{BRAND}}<i></i></a>
+<nav aria-label="Other pages"><a href="/">Live site</a><a href="/week">This week</a></nav>
+{{owner_link}}
+</header>
+<main class="wrap" id="app" aria-live="polite">
+<p class="state" id="state">Loading the case file...</p>
+<noscript><p class="state">This page needs JavaScript to draw the case file. The same text is at /api/case/ in JSON.</p></noscript>
+</main>
+<script type="application/json" id="case-data"><!--CASE--></script>
+<footer><span>Data licensed CC BY 4.0. Credit {{brand}}.</span><span>{{credit}}</span><span>nothing here grants access · no attacker input is ever executed</span></footer>
+<script src="/static/replay.js"></script>
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app');
+  var SAFE_ID = /^(?:[0-9a-fA-F:.]{2,45}|SET-\d{2})$/;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
+  function n(x) { x = Number(x); return isFinite(x) ? x.toLocaleString('en-US') : '0'; }
+  function pad(x) { return (x < 10 ? '0' : '') + x; }
+  function utc(ts) { var d = new Date(ts * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ' UTC'; }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function day(ts) { var d = new Date(ts * 1000); return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
+  function span(sec) {
+    sec = Math.max(0, Math.round(sec));
+    if (sec < 2) return 'one moment';
+    if (sec < 90) return sec + ' s';
+    if (sec < 5400) return Math.round(sec / 60) + ' min';
+    if (sec < 172800) return Math.round(sec / 3600) + ' h';
+    return Math.round(sec / 86400) + ' days';
+  }
+  function block(title, note) {
+    var b = el('section', 'blk'), h = el('div', 'hd', title);
+    if (note) h.appendChild(el('span', '', note));
+    var body = el('div', 'bd');
+    add(b, h, body);
+    return { root: b, body: body };
+  }
+  function list(items, build) {
+    var ul = el('ul', 'pl');
+    items.forEach(function (it) { ul.appendChild(build(it)); });
+    return ul;
+  }
+
+  function draw(c) {
+    document.title = (c.headline || 'Case file') + ' · ' + (document.querySelector('.brand') ? document.querySelector('.brand').firstChild.textContent : '');
+    while (app.firstChild) app.removeChild(app.firstChild);
+    var f = c.facts || {}, s = c.subject || {};
+    add(app, el('div', 'k', 'Case file · ' + (c.kind === 'campaign' ? 'campaign' : 'host')));
+    add(app, el('h1', '', c.headline || ''));
+
+    var who = el('p', 'who');
+    var bits = [s.isp, s.country].filter(Boolean);
+    who.appendChild(document.createTextNode(bits.join(' · ') + (bits.length && (s.ips || []).length ? ' · ' : '')));
+    (s.ips || []).slice(0, 12).forEach(function (ip, i) {
+      if (i) who.appendChild(document.createTextNode(', '));
+      if (SAFE_ID.test(ip)) { var a = el('a', 'mono', ip); a.href = '/ip/' + encodeURIComponent(ip); who.appendChild(a); }
+      else who.appendChild(document.createTextNode(ip));
+    });
+    if (s.first_ts) who.appendChild(document.createTextNode('  ·  ' + day(s.first_ts) + (s.last_ts && day(s.last_ts) !== day(s.first_ts) ? ' to ' + day(s.last_ts) : '')));
+    app.appendChild(who);
+
+    if (!c.empty) {
+      var stats = el('div', 'stats');
+      [[n(f.connections), 'connections' + (f.hosts > 1 ? ' from ' + n(f.hosts) + ' addresses' : ''), false],
+       [n(f.guesses), 'passwords tried, ' + n(f.distinct_passwords) + ' different', false],
+       [n(f.commands), 'commands run on the decoy', f.commands > 0],
+       [span(f.span_s), 'from first contact to last', false]].forEach(function (x) {
+        var cell = el('div'), b = el('b', x[2] ? 'hot' : '', x[0]);
+        add(cell, b, el('span', '', x[1]));
+        stats.appendChild(cell);
+      });
+      app.appendChild(stats);
+    }
+
+    var short = block('The short version', c.empty ? '' : 'written from what the decoys recorded');
+    (c.summary || []).forEach(function (p) { short.body.appendChild(el('p', '', p)); });
+    app.appendChild(short.root);
+
+    if ((c.replays || []).length) {
+      var rb = block('What it did on the decoy', 'the commands and the decoy\'s answers');
+      c.replays.forEach(function (rp) {
+        var holder = el('div');
+        holder.style.marginBottom = '14px';
+        add(rb.body, el('p', 'fine', rp.title || ''), holder);
+        window.UninvitedReplay.mount(holder, rp, { autoplay: false });
+      });
+      app.appendChild(rb.root);
+    }
+
+    if ((c.timeline || []).length) {
+      var tb = block('Timeline', 'UTC, runs of the same thing joined');
+      var ul = el('ul', 'tl'), lastDay = '';
+      c.timeline.forEach(function (b) {
+        var d = day(b.ts);
+        if (d !== lastDay) { var h = el('li', 'day', d); ul.appendChild(h); lastDay = d; }
+        var li = el('li', b.tone || 'muted');
+        var mid = el('div');
+        add(mid, el('span', 'ti', b.title || ''), document.createTextNode('  '), el('span', 'tx', b.text || ''));
+        add(li, el('span', 't', utc(b.ts)), el('span', 'd'), mid);
+        ul.appendChild(li);
+      });
+      tb.body.appendChild(ul);
+      app.appendChild(tb.root);
+    }
+
+    if ((c.took || []).length) {
+      var kb = block('What it took or left behind', 'recorded as text, nothing was fetched or changed');
+      kb.body.appendChild(list(c.took, function (t) {
+        var li = el('li');
+        add(li, el('span', 'chip' + (t.kind === 'secret' ? ' hot' : ''), t.kind || ''), el('span', '', t.text || ''));
+        return li;
+      }));
+      app.appendChild(kb.root);
+    }
+
+    if ((c.learned || []).length || (c.techniques || []).length) {
+      var lb = block('What we learned');
+      if ((c.learned || []).length) lb.body.appendChild(list(c.learned, function (t) { return add(el('li'), el('span', '', t)); }));
+      if ((c.techniques || []).length) {
+        var tech = el('div', 'tech');
+        c.techniques.forEach(function (t) { var x = el('span', 'mono', t.id + ' ' + t.name); x.title = t.why || ''; tech.appendChild(x); });
+        lb.body.appendChild(tech);
+      }
+      app.appendChild(lb.root);
+    }
+
+    if (c.id && SAFE_ID.test(c.id) && !c.empty) {
+      var sb = block('Share this case', 'a picture that says the same thing');
+      var grid = el('div', 'share'), left = el('div'), right = el('div');
+      var img = el('img');
+      img.src = '/card/case-' + encodeURIComponent(c.id) + '.svg';
+      img.alt = 'Share card: ' + (c.headline || 'case file');
+      img.loading = 'lazy';
+      left.appendChild(img);
+      var copy = el('button', 'btn', 'Copy link');
+      copy.type = 'button';
+      copy.addEventListener('click', function () {
+        var url = location.origin + '/case/' + encodeURIComponent(c.id);
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = url; });
+        else copy.textContent = url;
+      });
+      var cardLink = el('a', 'btn', 'Open the picture'); cardLink.href = img.src;
+      var jsonLink = el('a', 'btn', 'JSON'); jsonLink.href = '/api/case/' + encodeURIComponent(c.id);
+      add(right, copy, cardLink, jsonLink, el('p', 'fine', 'Addresses are shown as the rest of the site shows them. A listing is a statement about what reached this server, not about who runs the address.'));
+      add(grid, left, right);
+      sb.body.appendChild(grid);
+      app.appendChild(sb.root);
+    }
+
+    if ((c.caveats || []).length) {
+      var cb = block('Limits');
+      c.caveats.forEach(function (t) { cb.body.appendChild(el('p', 'fine', t)); });
+      app.appendChild(cb.root);
+    }
+  }
+
+  function fail(msg) {
+    while (app.firstChild) app.removeChild(app.firstChild);
+    app.appendChild(el('p', 'state', msg));
+  }
+
+  function caseId() {
+    var m = location.pathname.match(/\/case\/([^\/?#]+)/);
+    var id = m ? decodeURIComponent(m[1]) : new URLSearchParams(location.search).get('id');
+    return id && SAFE_ID.test(id) ? id : '';
+  }
+
+  var embedded = null;
+  try { embedded = JSON.parse(document.getElementById('case-data').textContent); } catch (e) { embedded = null; }
+  if (embedded && typeof embedded === 'object') { draw(embedded); return; }
+
+  var id = caseId();
+  if (!id) { fail('That is not a case file address.'); return; }
+  fetch('/api/case/' + encodeURIComponent(id), { headers: { Accept: 'application/json' } })
+    .then(function (r) { return r.json().then(function (j) { if (r.ok || (j && j.empty)) return j; throw new Error(String(r.status)); }); })
+    .then(draw)
+    .catch(function () { fail('This case file could not be loaded.'); });
+})();
+</script>
+</body>
+</html>

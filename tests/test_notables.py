@@ -86,6 +86,26 @@ class NotableTests(unittest.TestCase):
         self.store.record(knock(self.now - 600, lines=STOP, detail={"ics": "control"}))
         self.assertEqual(len(notables(self.store, 1, self.now)), 1)
 
+    def test_a_long_lookback_is_read_in_full_so_an_old_sighting_is_not_called_new(self):
+        import uninvited.notables as nb
+        self.store.record(knock(self.now - 6 * DAY, lines=STOP, detail={"ics": "control"}, ip="198.51.100.9"))
+        for i in range(12):   # newer noise of a different kind, more rows than one page
+            self.store.record(knock(self.now - 2 * DAY + i, proto="MCP", ip="198.51.100.20",
+                                    lines=[("tool", "noise")]))
+        self.store.record(knock(self.now - 600, lines=STOP, detail={"ics": "control"}))
+        old = nb.LOOKBACK_PAGE
+        nb.LOOKBACK_PAGE = 5
+        try:
+            out = notables(self.store, 1, self.now)
+            self.assertEqual([i["tag"] for i in out], ["ACTIVE NOW"])
+            # past the cap the look-back is partial: nothing may be called new
+            nb.LOOKBACK_CAP = 5
+            out = notables(self.store, 1, self.now)
+            self.assertEqual([i["tag"] for i in out], ["ACTIVE NOW"])
+        finally:
+            nb.LOOKBACK_PAGE = old
+            nb.LOOKBACK_CAP = 500000
+
     def test_repeats_inside_the_window_fold_into_one_item_with_a_count(self):
         for i in range(4):
             self.store.record(knock(self.now - 100 * i, lines=STOP, detail={"ics": "control"}, ip=f"203.0.113.{i + 1}"))

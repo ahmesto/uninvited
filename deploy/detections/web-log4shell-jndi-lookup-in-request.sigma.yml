@@ -1,0 +1,53 @@
+title: Log4Shell style JNDI lookup in a web request
+id: 4c963870-def2-4f6f-a3a4-824b2884afb3
+status: experimental
+description: >
+  Basis: the web and database decoys (uninvited/elasticpot.py and the shared reader in uninvited/dbkit.py) undo the
+  usual obfuscations of a JNDI lookup, record the scheme and the host (defanged, never contacted) and name
+  it "Elasticsearch Log4Shell Probe". The lookup is sent in any field a Java service might log, which is why
+  the user agent and the query string are searched together. A lookup that has been hidden with nested lookups
+  is matched by the nesting itself (a lookup opened directly inside a lookup, or the lower, upper, env and
+  empty-default functions), which is rare in ordinary requests. Written from what the decoys model, emulated and
+  not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - cve.2021-44228
+logsource:
+  category: webserver
+detection:
+  plain:
+    cs-uri-query|contains: '${jndi:'
+  plain_stem:
+    cs-uri-stem|contains: '${jndi:'
+  agent:
+    cs-user-agent|contains: '${jndi:'
+  nested:
+    cs-uri-query|contains:
+      - '${${'
+      - '${::-'
+      - '${lower:'
+      - '${upper:'
+      - '${env:'
+  nested_agent:
+    cs-user-agent|contains:
+      - '${${'
+      - '${::-'
+      - '${lower:'
+      - '${upper:'
+      - '${env:'
+  condition: plain or plain_stem or agent or nested or nested_agent
+falsepositives:
+  - Authorised scanners and canary tools that send the lookup to check a server. They are expected, and they are the reason the rule keeps watching years after the patch.
+  - A template language that writes the same dollar-brace syntax into a URL (shell-style variables in a query string). Rare, but check the field before dismissing a hit.
+  - Security tooling that logs an attack string it received (a WAF forwarding to the log) can repeat it in a field.
+level: high
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - cs-user-agent

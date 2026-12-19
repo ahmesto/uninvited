@@ -1,0 +1,45 @@
+title: MongoDB shell drops a database or writes a ransom note
+id: a80518b1-1255-474e-9a92-162312fc68a1
+status: experimental
+description: >
+  Basis: the MongoDB decoy (uninvited/mongopot.py) lets a visitor list, read and then drop databases and
+  collections, and records the old extortion pattern: drop the data, leave a collection or document with a name
+  like READ_ME_TO_RECOVER_YOUR_DATA and a Bitcoin address ("Mongo Database Drop", "Mongo Ransom Note"). The
+  rule sees the mongo and mongosh command lines that do it. The ransom words are the stronger signal; a
+  drop alone is also what a developer does. Written from what the decoy models, emulated and not run in a real
+  SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.impact
+  - attack.t1485
+  - attack.t1657
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  client:
+    Image|endswith:
+      - '/mongo'
+      - '/mongosh'
+  drop:
+    CommandLine|contains:
+      - 'dropdatabase'
+      - '.drop()'
+  ransom:
+    CommandLine|contains:
+      - 'read_me_to_recover'
+      - 'readme_to_recover'
+      - 'recover_your_data'
+      - 'recover your data'
+      - 'bitcoin'
+  condition: client and (ransom or drop)
+falsepositives:
+  - Developers and test scripts that drop databases or collections routinely. Allow-list development hosts, and treat a drop together with the ransom words as certain.
+level: high
+fields:
+  - User
+  - ParentImage
+  - CommandLine

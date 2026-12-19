@@ -40,6 +40,8 @@ from typing import Any
 from . import classify, defender, digest, history, intel, notables, stix, taxii, urlfeed
 from .core import iso_utc
 from .identity import Identity
+from .keys import private_address
+from .store import hidden_values
 from .textsafe import csv_cell
 
 log = logging.getLogger("uninvited.feeds")
@@ -97,7 +99,7 @@ CHANGELOG = [
      "change": "after loading every format into its real consumer: each nftables file fills its own set "
                "(attackers_7d, persistent_7d; was one shared set named bad) and empties it first, so a reload "
                "replaces; the malware URL text files say they hold raw URLs; index.json lists the defender "
-               "files; MISP tags carry colours; responses are cached only until the next rebuild; SSH client "
+               "files; MISP tags carry colors; responses are cached only until the next rebuild; SSH client "
                "fingerprints (hassh) are now captured for every SSH login, not one host in eight"},
     {"date": "2026-10-07", "schema_version": "1.0",
      "change": "Cloudflare's published edge ranges are never listed: an attack from one is sent through "
@@ -197,6 +199,10 @@ _SCAN = f"({_field('scan', '0')} = 1)"
 _EXPLOIT = _field("exploit", chr(39) + chr(39))
 # What an industrial-protocol client did: write, identity or read.
 _ICS = _field("ics", chr(39) + chr(39))
+# Which planted secret a login or command reused (honeytrap.py), empty when none.
+_HONEY = _field("honey_reuse.what", chr(39) + chr(39))
+# The value was made for a different address than the one that presented it (honeytrap.mark, honey_reader).
+_SHARED = f"({_field('honey_reader.same_address', '1')} = 0)"
 
 # Real attack events per address inside a time span. Used to ask, of the hosts
 # that qualified for the list a day or a week ago, how many came back.
@@ -218,12 +224,41 @@ SELECT k.ip AS ip, k.proto AS proto, {_EXPLOIT} AS exploit, {_ICS} AS ics,
        SUM(CASE WHEN NOT {_UDP} AND NOT {_SCAN} THEN 1 ELSE 0 END)    AS engaged,
        SUM(CASE WHEN NOT {_UDP} AND NOT {_SCAN}
                  AND (k.username IS NOT NULL OR k.password IS NOT NULL) THEN 1 ELSE 0 END) AS creds,
+       MAX(CASE WHEN NOT {_UDP} AND NOT {_SCAN} AND {_HONEY} != '' THEN (CASE WHEN {_SHARED} THEN 2 ELSE 1 END) ELSE 0 END) AS honey,
        MIN(k.ts) AS first_ts,
        MAX(k.ts) AS last_ts
 FROM knocks k
 WHERE k.ts >= ?
 GROUP BY k.ip, k.proto, exploit, ics
 """
+
+
+def window_groups(con: sqlite3.Connection, now: int) -> dict[int, list[dict[str, Any]]]:
+    """_AGG_SQL's groups for every window in WINDOWS, from one read of the longest window. Each row is
+    grouped by the band it falls in (the newest window, the next one out, ...) and a window is the sum of
+    its bands, so the 30 day scan is not repeated for the 7 day and 24 hour lists (it was most of a
+    rebuild's time). Sums add, the first time is the smallest and the last the largest."""
+    hours = sorted(WINDOWS)
+    cuts = [now - h * 3600 for h in hours]
+    case = "CASE " + " ".join(f"WHEN k.ts >= ? THEN {i}" for i in range(len(hours) - 1)) + f" ELSE {len(hours) - 1} END"
+    sql = (_AGG_SQL.replace("MAX(k.ts) AS last_ts", f"MAX(k.ts) AS last_ts, {case} AS band")
+           .replace("GROUP BY k.ip, k.proto, exploit, ics", "GROUP BY k.ip, k.proto, exploit, ics, band"))
+    merged: list[dict[tuple, dict[str, Any]]] = [{} for _ in hours]
+    for r in con.execute(sql, (*cuts[:-1], cuts[-1])):
+        key = (r["ip"], r["proto"], r["exploit"], r["ics"])
+        for i in range(int(r["band"]), len(hours)):
+            g = merged[i].get(key)
+            if g is None:
+                merged[i][key] = {"ip": r["ip"], "proto": r["proto"], "exploit": r["exploit"], "ics": r["ics"],
+                                  "verified": r["verified"], "engaged": r["engaged"], "creds": r["creds"],
+                                  "honey": r["honey"], "first_ts": r["first_ts"], "last_ts": r["last_ts"]}
+                continue
+            for f in ("verified", "engaged", "creds"):
+                g[f] = (g[f] or 0) + (r[f] or 0)
+            g["honey"] = max(g["honey"] or 0, r["honey"] or 0)
+            g["first_ts"] = min(g["first_ts"], r["first_ts"])
+            g["last_ts"] = max(g["last_ts"], r["last_ts"])
+    return {h: list(merged[i].values()) for i, h in enumerate(hours)}
 
 
 @dataclass
@@ -262,6 +297,7 @@ class FeedCache:
         # MISP attribute uuid -> (its content, when that content last changed). See _misp.
         self._misp_marks: dict[str, tuple[str, int]] = {}
         self.exclude = _networks(exclude)
+        self.hidden: tuple[str, ...] = ()       # dashboard.hide, set by hide()
         # Additions and removals per list, kept across restarts when a state
         # file is given.
         self.history = history.ListHistory(state_path)
@@ -290,6 +326,8 @@ class FeedCache:
         self._precision_at: float = 0.0
         self._spread: dict[str, tuple[int, int]] = {}
         self._spread_at: float = 0.0
+        if self.exclude:
+            self.purge_history()            # feed.exclude may have grown since the history was saved
 
     # ------------------------------------------------------------ building
 
@@ -320,6 +358,46 @@ class FeedCache:
             return not any(host == d or host.endswith("." + d) for d in intel.NEVER_DOMAINS)
         return self._publishable(host)
 
+    def hide(self, values: Iterable[str]) -> None:
+        """dashboard.hide: never published, the address and the rest of its network alike (the /24, or
+        the /48 for IPv6, as every page treats it: redact.Scrubber.covers), and never counted in the
+        weekly digest. Applies from the next rebuild. feed.exclude stays as it is, exact addresses."""
+        self.hidden = hidden_values(values)
+        nets = []
+        for v in self.hidden:
+            addr = ipaddress.ip_address(v)
+            nets.append(ipaddress.ip_network(f"{v}/{24 if addr.version == 4 else 48}", strict=False))
+        self.exclude = [n for n in self.exclude if n not in nets] + nets
+        self.purge_history()
+
+    def _notable_url_ok(self, url: str, host: str) -> bool:
+        """A download URL the Atom feed may name: its host passes _url_host_ok and every address written
+        in it may be published (the same rule as the malware-URL lists, without the two-host rule)."""
+        if not host or not self._url_host_ok(host):
+            return False
+        return urlfeed.embedded_ok(url, host, self._never_named_ok)
+
+    def _never_named(self, ip: str) -> bool:
+        """An address no file here may name, even as one that left a list: under feed.exclude or
+        dashboard.hide (with its network), or private or reserved. Cheap: no DNS. (A protected network,
+        such as a CDN edge, may be named as a sender; it is only never listed.)"""
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError:
+            return True
+        addr = getattr(addr, "ipv4_mapped", None) or addr
+        return (private_address(str(addr))
+                or any(addr.version == net.version and addr in net for net in self.exclude))
+
+    def _never_named_ok(self, ip: str) -> bool:
+        return not self._never_named(ip)
+
+    def purge_history(self) -> None:
+        """Forget every address _never_named now covers from the change history (members, and every
+        recorded join or leave), so a newly hidden address is never sent again as one that left."""
+        with self._hlock:
+            self.history.purge(self._never_named)
+
     def _excluded(self, ip: str) -> bool:
         """Under feed.exclude: the operator's own addresses."""
         try:
@@ -345,16 +423,21 @@ class FeedCache:
         return not any(addr in net for net in self.exclude)
 
     def _aggregate(self, con: sqlite3.Connection, actors: dict[str, dict[str, Any]],
-                   since: int, spread: dict[str, tuple[int, int]] | None = None) -> list[dict[str, Any]]:
+                   since: int, spread: dict[str, tuple[int, int]] | None = None,
+                   groups: Iterable[Any] | None = None) -> list[dict[str, Any]]:
+        """The rows of one window's lists. `groups` are its _AGG_SQL groups when already read
+        (window_groups); without them the window is read here."""
         per: dict[str, dict[str, Any]] = {}
-        for r in con.execute(_AGG_SQL, (since,)):
+        for r in (con.execute(_AGG_SQL, (since,)) if groups is None else groups):
             if not r["verified"]:
                 continue
             a = per.setdefault(r["ip"], {
                 "verified": 0, "engaged": 0, "first_ts": r["first_ts"],
                 "last_ts": r["last_ts"], "by_proto": {}, "seen_protos": set(),
-                "exploits": {}, "ics": {}, "creds": {},
+                "exploits": {}, "ics": {}, "creds": {}, "honey": False, "shared": False,
             })
+            a["honey"] = a["honey"] or bool(r["honey"])
+            a["shared"] = a["shared"] or int(r["honey"] or 0) >= 2      # presented a value another address had read
             a["verified"] += int(r["verified"])
             a["engaged"] += int(r["engaged"] or 0)
             a["first_ts"] = min(a["first_ts"], r["first_ts"])
@@ -397,12 +480,12 @@ class FeedCache:
                 "n_proto": len(a["by_proto"]), "n_exploit": len(named),
                 "techniques": techniques, "cves": cves,
                 "tags": intel.behaviour_tags(a["by_proto"], a["exploits"], cves,
-                                             life_last - life_first, a["ics"], a["creds"]),
+                                             life_last - life_first, a["ics"], a["creds"], a["honey"], shared=a["shared"]),
                 "host_type": htype, "collateral": intel.COLLATERAL[htype],
                 "iso": meta.get("iso"), "country": meta.get("country"),
                 "asn": meta.get("asn"), "network": meta.get("isp"),
                 "hassh": meta.get("hassh"), "ja3": meta.get("ja3"),
-                "score": None, "expires_ts": None,
+                "score": None, "expires_ts": None, "honey": a["honey"],
             })
         return rows
 
@@ -417,7 +500,7 @@ class FeedCache:
                     continue
                 b = longest.get(r["ip"], r)
                 r["score"] = intel.score(b["engaged"], b["n_proto"],
-                                         b["span"], b["n_exploit"])
+                                         b["span"], b["n_exploit"], bool(b.get("honey")))
                 # When it leaves the lists, unless it attacks again.
                 r["expires_ts"] = r["last_ts"] + 86400 * intel.ttl_days(
                     r["host_type"], r["score"])
@@ -456,9 +539,10 @@ class FeedCache:
                  if (actors.get(ip, {}).get("first_ts") or cut) <= cut - 7 * 86400], after)
             out[label] = res
         out["measured_at"] = iso_utc(now)
-        out["meaning"] = ("Of the hosts that qualified for the list at that time, the share that "
-                          "attacked this server again since. One server sees a small slice of the "
-                          "internet, so this understates how many kept attacking elsewhere.")
+        out["meaning"] = ("Persistence, not accuracy: of the hosts that qualified for the list at that "
+                          "time, the share that came back to this server and attacked again since. "
+                          "A host that did not return may still have been hostile elsewhere, and one "
+                          "server sees a small slice of the internet, so this is a floor.")
         return out
 
     def refresh(self) -> None:
@@ -478,14 +562,18 @@ class FeedCache:
                                 for r in con.execute(_SPREAD_SQL, (now - max(WINDOWS) * 3600,))}
                 self._spread_at = now
             spread = self._spread
-            windows = {hours: self._aggregate(con, actors, now - hours * 3600, spread)
+            grouped = window_groups(con, now)
+            windows = {hours: self._aggregate(con, actors, now - hours * 3600, spread, grouped[hours])
                        for hours in WINDOWS}
-            url_rows = urlfeed.read(con, now, self._url_host_ok)
-            unconfirmed = urlfeed.unconfirmed(con, now, self._url_host_ok, lambda ip: not self._excluded(ip))
+            url_rows = urlfeed.read(con, now, self._url_host_ok, self._publishable)
+            unconfirmed = urlfeed.unconfirmed(con, now, self._url_host_ok, lambda ip: not self._excluded(ip),
+                                              self._publishable)
             # The Atom feed is not behind the dashboard's scrubber, so an excluded address
             # (the operator testing from home) is kept out of it here.
-            notable_items = [i for i in notables.from_connection(con, 24, now)
-                             if not i.get("ip") or not self._excluded(i["ip"])]
+            # A dropper URL is in it only under the URL rules of the lists: its host may be listed and
+            # every address written in it may be published (urlfeed.embedded_ok).
+            notable_items = [i for i in notables.from_connection(con, 24, now, self._notable_url_ok)
+                             if not i.get("ip") or not self._never_named(i["ip"])]
             if not self.precision or now - self._precision_at > PRECISION_REFRESH:
                 self.precision = self._measure_precision(con, actors, now)
                 self._precision_at = now
@@ -557,7 +645,7 @@ class FeedCache:
             con = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True, timeout=15)
             con.row_factory = sqlite3.Row
             try:
-                week = digest.build(digest._Via(con), json.loads(files["index.json"].body), now)
+                week = digest.build(digest._Via(con, self.hidden), json.loads(files["index.json"].body), now)
             finally:
                 con.close()
             self.digest = week
@@ -576,6 +664,18 @@ class FeedCache:
             self.history.update({n: {r["ip"] for r in rows}
                                  for n, (_k, rows) in list_rows.items()}, now)
         files["status.json"] = self._status(list_rows, now)
+
+        # >>> stage97 detections: Sigma, Suricata and YARA rules and an indicator export under detections/.
+        # Off unless the config has feeds.detections: true (detections.enable sets self.detections).
+        if getattr(self, "detections", None):
+            try:
+                from . import detections
+                for name, (body, ctype) in detections.feed_files(self, now).items():
+                    files[name] = self._snap(body, ctype)
+            except Exception:
+                log.exception("detection files not built")
+                files.update({n: self.files[n] for n in self.names if n.startswith("detections/") and n in self.files})
+        # <<< stage97 detections
 
         # Content that did not change keeps its old Last-Modified.
         for name, snap in files.items():
@@ -853,6 +953,7 @@ class FeedCache:
         stem = f"attackers-{WINDOWS[hours]}"
         with self._hlock:
             gone = (self.history.removed(stem) | (self.history.members.get(stem, set()) - listed)) - listed
+        gone = {ip for ip in gone if not self._never_named(ip)}
         for ip in sorted(gone):
             attributes.append({
                 "uuid": str(uuid.uuid5(self.ns, "attribute-" + ip)), "type": "ip-src",
@@ -943,8 +1044,8 @@ class FeedCache:
                               "list again, then use as_of as your next since."
                               if net["reset"] else None),
             "added": [self._record(by_ip[ip], kind) if ip in by_ip else {"ip": ip}
-                      for ip in net["added"]],
-            "removed": net["removed"],
+                      for ip in net["added"] if ip in by_ip or not self._never_named(ip)],
+            "removed": [ip for ip in net["removed"] if not self._never_named(ip)],
             "count_now": len(rows),
             "use": ("Add the 'added' addresses to your copy, drop the 'removed' ones, "
                     "and send as_of_epoch as since next time."),

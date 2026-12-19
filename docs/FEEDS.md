@@ -12,7 +12,7 @@ The data is licensed **CC BY 4.0**: use it for anything and credit the source. H
 |---|---|---|
 | `attackers-24h`, `attackers-7d`, `attackers-30d` | Attacking hosts | TCP-verified, 3+ engaged events, classified as an attacker |
 | `attackers-high-7d` | The high-confidence cut | score 60 or higher |
-| `tag-persistent-7d`, `tag-ssh-bruteforce-7d`, `tag-telnet-bruteforce-7d`, `tag-rdp-scan-7d`, `tag-web-exploit-7d` | One behaviour each | the 7 day list filtered by tag |
+| `tag-persistent-7d`, `tag-ssh-bruteforce-7d`, `tag-telnet-bruteforce-7d`, `tag-rdp-scan-7d`, `tag-web-exploit-7d`, `tag-nemesiis-exploit-7d` | One behaviour each | the 7 day list filtered by tag |
 | `research-7d`, `tor-7d` | Research scanners and Tor exits | kept off the attacker lists |
 | `malware-urls-24h`, `malware-urls-7d`, `malware-urls-30d` | Malware download URLs | delivered by 2+ hosts or self-hosted. Never fetched. |
 
@@ -40,6 +40,7 @@ curl -s https://example.org/feed/attackers-7d.json | jq -r '.indicators[] | sele
   "attack_techniques": ["T1110.001"],
   "cves": [], "exploits": [],
   "hassh": "ae8bd7dd09970555aa4ea8ab1b0b1e1c",
+  "ja3": null,
   "label": null,
   "classification": "malicious",
   "tags": ["ssh-bruteforce", "telnet-bruteforce", "multi-service", "persistent"],
@@ -50,9 +51,10 @@ curl -s https://example.org/feed/attackers-7d.json | jq -r '.indicators[] | sele
 }
 ```
 
-`score` is 0 to 100. `expires` is when the host leaves the list unless it attacks again. Every list is ordered by score
-halved for every 3 days without an attack, so the most active hosts come first. `host_type` and `collateral_risk` are a
-guess from the network number and name, and are labelled as one.
+`score` is 0 to 100. `expires` is when the host leaves the list unless it attacks again. Every attacker list is ordered
+by score halved for every 3 days without an attack, so the most active hosts come first. `host_type` and
+`collateral_risk` are a guess from the network number and name, and are labelled as one. `ja3` is the TLS client
+fingerprint, present when the host sent a TLS hello to a plain web port and `null` otherwise.
 
 ## A malware URL record
 
@@ -92,14 +94,36 @@ for collection in root.collections:
 Six collections (the three attacker windows, the high-confidence cut, the persistent hosts, malware URLs 7d). The objects
 endpoint takes `added_after`, `limit`, `next` and `match[id|type|version|spec_version]`. A host that attacks again is served
 again with a later `valid_until`, so `added_after` returns exactly what is new or changed. 120 requests a minute per client.
-Tested with the reference Python client; not yet with vendor platforms.
+Tested with the reference Python client. It has not been tried with vendor platforms.
 
 ## MISP
 
-`/feed/misp/manifest.json` is a MISP feed: one event, the 7 day attacker list, updated in place. Each address carries
+`/feed/misp` is a MISP feed (`manifest.json`, `hashes.csv` and one event file): one event, the 7 day attacker list,
+updated in place. Each address carries
 `first_seen` and `last_seen`, its behaviours as `uninvited:tag`, its score as `uninvited:score` and its ATT&CK techniques as
 `mitre-attack-pattern` galaxy tags; CVEs tried are `vulnerability` attributes. An address that left the list in the last
 two weeks is sent with `deleted` set, so MISP removes it. Imported into a stock MISP 2.5.48 on 2026-10-03 with no errors.
+
+## Firewall and sensor files
+
+`attackers-7d` and `tag-persistent-7d` are also published in three formats that tools read directly:
+
+| File | Format |
+|---|---|
+| `/feed/{list}.nft` | An nftables set file for `nft -f`. Each list fills its own set (`attackers_7d`, `persistent_7d`) and empties it first, so a reload replaces the contents. |
+| `/feed/{list}.zeek.intel` | A Zeek intelligence framework file: tab-separated, with a `#fields` header. |
+| `/feed/{list}.iprep.list` | A Suricata IP reputation list (`ip,category,reputation`), with the score as the reputation. |
+
+`/feed/iprep-categories.txt` names the two Suricata categories (1 and 2). The nftables and Suricata files hold IPv4
+addresses only. The nftables file declares the set and blocks nothing by itself: the chain and the rule to add are in
+its comment.
+
+## Detection content (off by default)
+
+An instance whose config sets `feeds.detections: true` also serves Sigma, Suricata and YARA rules and an indicator
+export: `/feed/detections/sigma.yml`, `/feed/detections/suricata.rules`, `/feed/detections/yara.yar` and
+`/feed/detections/indicators.json`. Without that setting the four paths answer 404 and nothing is built. See
+[detections.md](detections.md).
 
 ## How long an entry stays
 
@@ -119,11 +143,24 @@ threat-intelligence platform that reads feeds can extract them. Readers ignore t
 
 ## Keeping a copy current
 
-Every list has a **changes feed**: `GET /feed/changes/{list}?since=<ISO 8601 time or epoch seconds>` returns what was added
-and removed since then, as a net effect (an address that joined and left in between is not mentioned), plus `as_of_epoch`
+Every address list has a **changes feed** (the malware URL lists do not):
+`GET /feed/changes/{list}?since=<ISO 8601 time or epoch seconds>` returns what was added and removed since then, as a net effect (an address that joined and left in between is not mentioned), plus `as_of_epoch`
 to use as the next `since`. History reaches back 14 days. A `since` older than that returns `reset: true` and means "fetch
 the whole list again", never a partial answer that would corrupt your copy. `tools/uninvited_sync.py` is a small script
 that does this. Send `If-None-Match` when you poll the files: an unchanged list answers 304 with no body.
+
+## Other machine-readable routes
+
+| Route | What |
+|---|---|
+| `GET /week.atom` | The weekly reports as an Atom feed. |
+| `GET /week.json` | The current weekly report as JSON. |
+| `GET /api/blocklist?hours=&min_hits=` | A plain-text address list under the attacker lists' rules. `hours` 1 to 720 (default 24), `min_hits` 1 to 1000 (default 3). |
+| `GET /api/lookup?ip=` | One address: on the lists or not, why, its score, tags and expiry. 40 a minute per client. |
+| `POST /api/bulk` | Many addresses at once, as JSON `{"ips": [...]}` or `{"text": "..."}`. 200 unique addresses a request, 10 requests an hour per client. |
+| `POST /api/report` | Say that a listing is wrong, as JSON `{"ip": "...", "note": "..."}`. 5 an hour per client. |
+
+The site's `/data` page lists the API with its parameters and limits.
 
 ## Stability
 

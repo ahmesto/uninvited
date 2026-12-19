@@ -1,0 +1,39 @@
+title: Process enters the host's namespaces or changes root to a mounted host disk
+id: bcb88693-66bc-4122-8ac5-08de288a0bf1
+status: experimental
+description: >
+  Basis: the container API decoy (uninvited/cloudpot.py) recognises the commands that follow a privileged
+  container create: nsenter into the namespaces of process 1, chroot into a host mount, mounting a host disk,
+  release_agent and core_pattern writes, and answers them through the pretend Linux shell. This rule is the
+  process-creation view of the first two, which are the usual way out of a container that has the host's
+  process namespace or root mounted. Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.privilege-escalation
+  - attack.t1611
+  - attack.defense-evasion
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  nsenter:
+    Image|endswith: '/nsenter'
+    CommandLine|re: '(\s-t\s*1(\s|$)|--target[ =]1(\s|$))'
+  chroot_host:
+    Image|endswith: '/chroot'
+    CommandLine|re: '(^|\s|/)chroot\s+/(host|mnt|rootfs|hostroot)(\s|/|$)'
+  mount_disk:
+    Image|endswith: '/mount'
+    CommandLine|re: '\s/dev/(sd[a-z]|xvd[a-z]|vd[a-z]|nvme[0-9]n[0-9])[0-9p]*\s+/'
+  condition: nsenter or chroot_host or mount_disk
+falsepositives:
+  - Node debugging tools (kubectl debug node, kube-node-shell) use nsenter into process 1 on purpose.
+  - Disk administrators who mount a device by hand on the host itself; look at the parent and whether the shell is inside a container.
+level: high
+fields:
+  - User
+  - ParentImage
+  - CommandLine

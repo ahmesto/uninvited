@@ -1,0 +1,173 @@
+/* Uninvited Intel: design tokens.
+   The only place raw values live. Every other stylesheet uses these roles.
+   The layer order is declared here, in the first stylesheet every page loads,
+   so later sheets can be added in any order and still cascade the same way. */
+
+@layer tokens, base, shell, components, pages;
+
+@layer tokens {
+  :root {
+    color-scheme: dark;
+
+    /* neutrals, ground to raised */
+    --n-0: #070708;            /* page ground */
+    --n-1: #0b0b0c;            /* canvas band: sidebar, footer */
+    --n-2: #111114;            /* panel */
+    --n-3: #17171b;            /* raised: drawer, popover, palette, selected row */
+    --n-4: #1e1e23;            /* hover fill */
+    --n-5: #26262c;            /* pressed fill, scrollbar thumb */
+    --n-line: rgba(255, 255, 255, .07);
+    --n-line-strong: rgba(255, 255, 255, .14);
+    --n-edge: rgba(255, 255, 255, .2);       /* borders on anything clickable */
+
+    /* text */
+    --t-1: #f2f2f0;            /* primary */
+    --t-2: #c4c4c8;            /* secondary */
+    --t-3: #9a9a9f;            /* labels */
+    --t-4: #86868c;            /* the contrast floor for text */
+    --t-5: #4b4b50;            /* decoration only, never text */
+
+    /* the ink rule. One meaning each. */
+    /* red: what visitors did */
+    --signal: #dc2626;
+    --signal-text: #ef4444;
+    --signal-wash: rgba(220, 38, 38, .12);
+    --signal-line: rgba(239, 68, 68, .38);
+    /* amber: a visitor typed a command on a decoy */
+    --shell: #f5a524;
+    --shell-wash: rgba(245, 165, 36, .12);
+    --shell-line: rgba(245, 165, 36, .38);
+    /* decoy blue: something we built */
+    --decoy: #38bdf8;
+    --decoy-wash: rgba(56, 189, 248, .10);
+    --decoy-line: rgba(56, 189, 248, .36);
+    /* green: a system is up. Never used for traffic. */
+    --ok: #4b9e6d;
+    --ok-text: #6cc08f;
+    --ok-wash: rgba(75, 158, 109, .14);
+    /* research scanners: neutral */
+    --research: #8b8b93;
+
+    /* the chrome is neutral, so red keeps one meaning */
+    --focus: var(--t-1);
+    --nav-current: var(--t-1);
+
+    /* viz neutrals */
+    --viz-1: #3a3a42;
+    --viz-2: #5a5a63;
+    --viz-3: #8b8b93;
+    --viz-4: #c4c4c8;
+
+    /* protocol families: a 3 px key mark only, none in the red range */
+    --p-remote: #2dd4bf;
+    --p-file: #60a5fa;
+    --p-web: #a78bfa;
+    --p-voice: #f472b6;
+    --p-db: #c9b458;
+    --p-ics: #a3e635;
+    --p-iot: #fb923c;
+    --p-other: #a1a1aa;
+
+    /* terminal: prompt in decoy blue, typed text amber, output grey */
+    --term-ground: #08080a;
+    --term-win: #0a0e14;
+    --term-nix: #0c0b0a;
+    --term-prompt: rgba(56, 189, 248, .72);
+    --term-out: #a7a7ad;
+
+    /* type. System stacks only, no web fonts. */
+    --font-sans: Inter, "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont,
+                 system-ui, "Helvetica Neue", Arial, sans-serif;
+    --font-display: Inter, "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont,
+                    system-ui, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    --fs-10: 10.5px;           /* group titles, key caps */
+    --fs-11: 11px;
+    --fs-12: 12px;             /* uppercase labels, +0.08em */
+    --fs-13: 13px;             /* body on instrument pages */
+    --fs-15: 15px;             /* lead */
+    --fs-17: 17px;             /* body on record pages */
+    --fs-18: 18px;
+    --fs-24: 24px;
+    --fs-32: 32px;
+    --fs-48: 48px;
+    --fs-56: 56px;             /* the home headline */
+
+    --lh-tight: 1.1;
+    --lh-snug: 1.3;
+    --lh-body: 1.55;
+    --lh-read: 1.7;
+    --tr-label: .08em;
+    --tr-wordmark: .22em;
+    --tr-display: -.025em;
+
+    --fw-regular: 400;
+    --fw-medium: 500;
+    --fw-semi: 600;
+    --fw-bold: 700;
+
+    /* radius */
+    --r-1: 6px;
+    --r-2: 10px;
+    --r-3: 14px;
+    --r-pill: 999px;
+
+    /* space, 4 px base */
+    --s-1: 4px;
+    --s-2: 8px;
+    --s-3: 12px;
+    --s-4: 16px;
+    --s-5: 24px;
+    --s-6: 32px;
+    --s-7: 48px;
+    --s-8: 72px;
+    --s-9: 104px;
+
+    /* layout */
+    --header-h: 56px;          /* the phone top bar */
+    --side-open-w: 236px;      /* the sidebar, open */
+    --rail-w: 64px;            /* the sidebar, folded to a rail */
+    --page-max: 1440px;        /* instrument register */
+    --measure: 680px;          /* record register reading column */
+    --page-pad: 32px;
+    --gap: 40px;               /* between frameless blocks */
+    --gap-box: 16px;           /* between boxed things: terminal windows, link cards */
+    --row-h: 40px;
+    --ctl-h: 32px;
+    --drawer-w: 480px;
+
+    /* elevation */
+    --z-sticky: 10;
+    --z-header: 30;
+    --z-popover: 40;
+    --z-drawer: 50;
+    --z-modal: 60;
+    --z-palette: 70;
+    --z-toast: 80;
+    --z-tip: 90;
+
+    --sh-1: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 1px 2px rgba(0, 0, 0, .4);
+    --sh-2: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 32px -8px rgba(0, 0, 0, .7);
+    --sh-3: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 24px 64px -12px rgba(0, 0, 0, .85);
+
+    /* motion */
+    --d-quick: 160ms;
+    --d-base: 240ms;
+    --d-fold: 180ms;
+    --e-out: cubic-bezier(.2, .8, .2, 1);
+    --e-step: steps(1);
+  }
+
+  @media (max-width: 900px) {
+    :root {
+      --page-pad: 20px;
+      --gap: 28px;
+      --gap-box: 12px;
+    }
+  }
+
+  @media (min-width: 1921px) {
+    :root { --page-max: 1680px; }
+  }
+}

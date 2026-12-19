@@ -1,0 +1,53 @@
+title: Redis, MySQL, MariaDB or MongoDB server process starts a shell or a downloader
+id: 6a625f32-4050-4d5f-a63f-e82a13937086
+status: experimental
+description: >
+  Basis: the database decoys (uninvited/redispot.py, mongopot.py, mysqlpot.py) record the ways an attacker turns
+  a database into a command line: a Redis module command or Lua escape, a MySQL user-defined function that
+  runs a program, server-side JavaScript in MongoDB. The pretend Linux shell answers what they run, and the
+  record is "Redis Command Execution" or "MySQL Command Execution". On a real server the result is a shell or
+  download tool whose parent is the database process, which an ordinary database does not do. PostgreSQL
+  has its own rule because it starts shells for legitimate reasons more often. Written from what the decoys
+  model, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  database:
+    ParentImage|endswith:
+      - '/redis-server'
+      - '/mysqld'
+      - '/mariadbd'
+      - '/mongod'
+      - '/mongos'
+  child:
+    Image|endswith:
+      - '/sh'
+      - '/bash'
+      - '/dash'
+      - '/curl'
+      - '/wget'
+      - '/nc'
+      - '/ncat'
+      - '/python3'
+      - '/perl'
+      - '/busybox'
+  condition: database and child
+falsepositives:
+  - Redis Sentinel runs notification and reconfiguration scripts by design (the parent is redis-server in sentinel mode); allow-list the script paths.
+  - MySQL and MariaDB start no helper shells in normal operation, but a plugin or a wrapper in your build might; check the parent chain.
+level: high
+fields:
+  - User
+  - ParentImage
+  - Image
+  - CommandLine

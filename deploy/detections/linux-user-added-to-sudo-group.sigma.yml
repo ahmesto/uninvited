@@ -1,0 +1,29 @@
+title: Account created or changed into the sudo, wheel or admin group
+id: 87cc0a24-9a68-4c39-a998-d5768fffc7e6
+status: experimental
+description: >
+  Basis: the Linux decoy shell (uninvited/linuxshell.py) handles useradd, adduser and usermod -aG, keeps the
+  accounts and group changes for the rest of a visit and writes each one down. A new user placed straight
+  into a group that can use sudo is a way to keep access. Pair it with the chpasswd rule in this folder.
+  Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-11
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1136.001
+  - attack.t1098
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  group:
+    CommandLine|re: '\b(usermod|useradd|adduser)\b.*\s-[a-zA-Z]*G\s+\S*\b(sudo|wheel|admin)\b'
+  adduser:
+    CommandLine|re: '\badduser\s+\S+\s+(sudo|wheel|admin)\b'
+  condition: group or adduser
+falsepositives:
+  - Administrators and provisioning tools that create sudo users; allow-list the parent process.
+level: medium

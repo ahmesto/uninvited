@@ -1,0 +1,14 @@
+# NemesIIS (CVE-2026-142748) request shapes for Suricata. Local sids; change the range to suit your rule set.
+# http.uri is the decoded URI. These look at the request line only, so they work before any reply is sent.
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED NemesIIS webadmin page under WinSxS"; flow:established,to_server; http.uri; content:"winsxs"; nocase; content:"aspnet_webadmin"; nocase; classtype:web-application-attack; sid:9000101; rev:1; metadata:cve 2026-142748;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED NemesIIS dot run with cookieless token"; flow:established,to_server; http.uri; pcre:"/([\/\\]+\.\.\.){3,}/"; pcre:"/[\/\\]\([sxa]\(/i"; classtype:web-application-attack; sid:9000102; rev:1; metadata:cve 2026-142748;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED NemesIIS long dot run"; flow:established,to_server; http.uri; pcre:"/([\/\\]+\.\.\.){5,}/"; classtype:web-application-attack; sid:9000103; rev:1; metadata:cve 2026-142748;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED NemesIIS injected VB.NET in URI"; flow:established,to_server; http.uri; content:"shared sub new"; nocase; content:"httpcontext"; nocase; classtype:web-application-attack; sid:9000104; rev:1; metadata:cve 2026-142748;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED NemesIIS proof-of-concept marker in URI"; flow:established,to_server; http.uri; content:"nemesiis-r"; nocase; classtype:web-application-attack; sid:9000105; rev:1; metadata:cve 2026-142748;)
+
+alert http any any -> $HOME_NET any (msg:"UNINVITED NemesIIS loader in URI, assembly loaded from a header"; flow:established,to_server; http.uri; content:"headers"; nocase; pcre:"/assembly(?:\s|%20|\+)*\.(?:\s|%20|\+)*load/i"; pcre:"/(?:webclient|downloaddata|downloadstring|frombase64string)/i"; classtype:web-application-attack; sid:9000106; rev:1; metadata:cve 2026-142748;)

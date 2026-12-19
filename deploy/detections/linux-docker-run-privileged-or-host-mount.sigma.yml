@@ -1,0 +1,47 @@
+title: Container started with the host's root, Docker socket or full privileges
+id: 22325bc2-961e-4703-92a5-1b54a6ddc706
+status: experimental
+description: >
+  Basis: the container API decoy (uninvited/cloudpot.py) scores each container create by what it asks for, and
+  the privileged flag, a mount of the host's root or the Docker socket, the host's process namespace and
+  dangerous capabilities are what mark an escape attempt ("Docker Container Escape Attempt"). The same flags on
+  a command line are how a person with Docker access takes the host: the container is a way to be root on it.
+  Written from what the decoy models, emulated and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.privilege-escalation
+  - attack.t1611
+  - attack.execution
+  - attack.t1610
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  docker:
+    Image|endswith:
+      - '/docker'
+      - '/podman'
+  flags:
+    CommandLine|contains:
+      - '--privileged'
+      - '--pid=host'
+      - '--pid host'
+      - '--cap-add=sys_admin'
+      - '--cap-add sys_admin'
+      - '--cap-add=all'
+      - '--cap-add all'
+      - '/var/run/docker.sock:'
+      - '/run/docker.sock:'
+  host_root:
+    CommandLine|re: '\s(-v|--volume)[ =]/:/'
+  condition: docker and (flags or host_root)
+falsepositives:
+  - Docker-in-docker builders, CI agents, monitoring agents (cAdvisor, node exporters) and other tools that legitimately mount the socket or run privileged. Allow-list by parent process or user.
+level: high
+fields:
+  - User
+  - ParentImage
+  - CommandLine

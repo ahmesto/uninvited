@@ -43,6 +43,18 @@ services:
       - "127.0.0.1:8084:8084"      # router web
       - "127.0.0.1:7547:7547"      # router TR-069
       - "127.0.0.1:8085:8085"      # AI tool server
+      - "127.0.0.1:8086:8086"      # Windows web server (IIS)
+      - "127.0.0.1:8087:8087"      # AI model server
+      - "127.0.0.1:2375:2375"      # Docker API
+      - "127.0.0.1:6379:6379"      # Redis
+      - "127.0.0.1:27017:27017"    # MongoDB
+      - "127.0.0.1:9200:9200"      # Elasticsearch
+      - "127.0.0.1:5900:5900"      # VNC
+      - "127.0.0.1:1883:1883"      # MQTT broker
+      - "127.0.0.1:3306:3306"      # MySQL
+      - "127.0.0.1:5432:5432"      # PostgreSQL
+      - "127.0.0.1:1433:1433"      # SQL Server
+      - "127.0.0.1:8095:8095"      # admin portal (WordPress)
 
 volumes:
   data:

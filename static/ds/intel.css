@@ -1,0 +1,407 @@
+/* Uninvited Intel: the Intel section. Shared by /intel and its tabs, the campaign, exploit and
+   visitor pages. Markup from uninvited/intel_kit.py (tabs, strip, table, cells, panels) and
+   uninvited/pages_intel.py (the overview). intel.js only adds header sorting; without it every
+   table is whole and every link works.
+
+   Two layers (tokens.css declares the order):
+     components: the shared pieces. The primitives (strip, panel, table, chips, protocol tag, empty
+       state) are written with :where() exactly as consoles.css writes them, so they carry no
+       specificity, match it, and a later shared sheet wins without a fight; then the Intel kit
+       itself (ik-*).
+     pages: the overview's own layout, under .intel-ov. Other Intel pages put theirs in their own
+       sheet. */
+@layer components {
+  :where(.num) { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+  :where(.mono) { font-family: var(--font-mono); }
+  :where(.dim) { color: var(--t-4); }
+  :where(.small) { font-size: var(--fs-12); }
+  :where(.label) {
+    font-size: var(--fs-11); font-weight: var(--fw-semi); letter-spacing: var(--tr-label);
+    text-transform: uppercase; color: var(--t-3); margin: 0;
+  }
+
+  /* the number strip (audit M12): label, value with its receipt, context */
+  :where(.ro-row) {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    margin-left: -24px; clip-path: inset(0 1px 0 0);
+  }
+  :where(.ro-row > .ro) { padding: 4px 24px 6px; box-shadow: inset -1px 0 0 var(--n-line); }
+  :where(.ro) { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  :where(.ro-l) {
+    font-size: var(--fs-11); font-weight: var(--fw-semi); letter-spacing: var(--tr-label);
+    text-transform: uppercase; color: var(--t-3);
+  }
+  :where(.ro-v) {
+    font-family: var(--font-display); font-size: clamp(24px, 1.8vw, 34px); font-weight: var(--fw-bold); line-height: 1.05;
+    letter-spacing: -.03em; color: var(--t-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding-bottom: 6px; margin-bottom: -6px;
+  }
+  :where(.ro-c) { font-size: var(--fs-12); color: var(--t-4); line-height: 1.4; }
+  :where(.h-2) { font-size: clamp(22px, 1.5vw, 28px); font-weight: var(--fw-bold); letter-spacing: -.025em; line-height: 1.15; color: var(--t-1); margin: 0; }
+  :where(a.rcpt-n) {
+    color: inherit; text-decoration: underline dotted; text-decoration-color: var(--t-4);
+    text-underline-offset: 4px; text-decoration-thickness: 1px;
+  }
+  :where(a.rcpt-n:hover, a.rcpt-n[aria-expanded="true"]) { text-decoration-color: var(--t-1); }
+
+  /* panel */
+  :where(.panel) {
+    position: relative; display: flex; flex-direction: column; min-width: 0;
+    border-top: 1px solid var(--n-line-strong);
+  }
+  :where(.panel-b) { padding: 16px 0; min-width: 0; }
+  :where(.panel-b.flush) { padding: 0; }
+  :where(.panel-f) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2);
+    padding: 12px 0 0; border-top: 1px solid var(--n-line); font-size: var(--fs-12); color: var(--t-4);
+    margin-top: auto;
+  }
+
+  /* table */
+  :where(.tbl) { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-13); }
+  :where(.tbl th) {
+    position: sticky; top: 0; z-index: 1; height: 34px; padding: 0 12px; text-align: left; white-space: nowrap;
+    font-size: var(--fs-11); font-weight: var(--fw-semi); letter-spacing: var(--tr-label); text-transform: uppercase;
+    color: var(--t-4); background: var(--n-0); border-bottom: 1px solid var(--n-line);
+  }
+  :where(.tbl td) {
+    height: var(--row-h); padding: 6px 12px; border-bottom: 1px solid var(--n-line);
+    color: var(--t-2); vertical-align: middle; white-space: nowrap;
+  }
+  :where(.tbl tr:last-child td) { border-bottom: 0; }
+  :where(.tbl th:first-child, .tbl td:first-child) { padding-left: 0; }
+  :where(.tbl th:last-child, .tbl td:last-child) { padding-right: 0; }
+  :where(.tbl .r) { text-align: right; }
+  :where(.tbl .m) { font-family: var(--font-mono); font-size: 12px; }
+  :where(.tbl .clip) { max-width: 0; width: 34%; overflow: hidden; text-overflow: ellipsis; }
+  :where(.tbl.dense td) { height: 34px; padding-top: 4px; padding-bottom: 4px; }
+
+  /* a visitor, chips, protocol tag, empty state */
+  :where(a.ip, span.ip) { color: var(--t-2); text-decoration: none; white-space: nowrap; }
+  :where(.ip .mono) { font-size: 12px; }
+  :where(.ip .iso) { color: var(--t-4); font: var(--fw-medium) 11px/1 var(--font-mono); }
+  :where(a.ip:hover) { color: var(--t-1); text-decoration: underline; text-underline-offset: 3px; }
+  :where(.chip) {
+    display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px;
+    border-radius: var(--r-pill); border: 1px solid var(--n-line-strong); background: var(--n-3);
+    font: var(--fw-medium) 11.5px/1 var(--font-sans); color: var(--t-2); white-space: nowrap;
+  }
+  /* the label over a page title is plain small capitals, not a pill (shell.css says the same for
+     pages without this sheet; this layer comes later, so it is repeated here) */
+  .ph-eyebrow .chip { height: auto; padding: 0; border: 0; background: none; color: var(--t-3); font: var(--fw-semi) var(--fs-11)/1.4 var(--font-sans); letter-spacing: var(--tr-label); }
+  :where(.ptag) {
+    display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px 0 6px; border-radius: 4px;
+    background: var(--n-3); border: 1px solid var(--n-line); font: var(--fw-medium) 10.5px/1 var(--font-mono);
+    color: var(--t-2); white-space: nowrap; flex: none;
+  }
+  :where(.ptag)::before { content: ""; width: 3px; height: 10px; border-radius: 1px; background: var(--p-other); }
+  :where(.ptag[data-fam="remote"])::before { background: var(--p-remote); }
+  :where(.ptag[data-fam="file"])::before { background: var(--p-file); }
+  :where(.ptag[data-fam="web"])::before { background: var(--p-web); }
+  :where(.ptag[data-fam="db"])::before { background: var(--p-db); }
+  :where(.ptag[data-fam="ics"])::before { background: var(--p-ics); }
+  :where(.ptag[data-fam="iot"])::before { background: var(--p-iot); }
+  :where(.ptag[data-fam="voice"])::before { background: var(--p-voice); }
+  :where(.empty) {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px 0;
+  }
+  :where(.empty b) { font-size: var(--fs-13); color: var(--t-2); font-weight: var(--fw-semi); }
+  :where(.empty span) { font-size: var(--fs-12); color: var(--t-4); max-width: 60ch; line-height: 1.55; }
+
+  /* ---------- the Intel kit ---------- */
+
+  /* tabs: real links, the current one marked by aria-current; scrolls inside itself on phones */
+  .ik-tabs { margin: 0 0 var(--s-6); border-bottom: 1px solid var(--n-line); overflow-x: auto; scrollbar-width: none; }
+  .ik-tabs::-webkit-scrollbar { display: none; }
+  .ik-tabs ul { display: flex; gap: var(--s-5); margin: 0; padding: 0; list-style: none; min-width: max-content; }
+  .ik-tab {
+    display: inline-flex; align-items: center; gap: 8px; height: 40px; color: var(--t-3); text-decoration: none;
+    font-weight: var(--fw-medium); font-size: var(--fs-13); border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .ik-tab:hover { color: var(--t-1); }
+  .ik-tab[aria-current="page"] { color: var(--t-1); border-bottom-color: var(--nav-current, var(--t-1)); }
+  .ik-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+  /* a tab's count is its own receipt link beside the tab link (a link cannot hold a link) */
+  .ik-ti { display: inline-flex; align-items: center; gap: 6px; }
+  .ik-tab-n {
+    font-size: var(--fs-11); color: var(--t-3); padding: 2px 7px; border-radius: var(--r-pill);
+    background: var(--n-3); border: 1px solid var(--n-line); line-height: 1.3;
+  }
+  a.ik-tab-n { text-underline-offset: 2px; }
+  a.ik-tab-n:hover { color: var(--t-1); }
+  a.ik-tab-n:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .ik-strip { margin-top: var(--s-5); }
+  .ik-strip + .ik-tabs { margin-top: var(--s-6); }
+  .ik-tabs + .ik-strip { margin-top: 0; }
+  /* a section heading never sits flush on the strip above it (/intel/visitors, /intel/campaigns) */
+  .ik-strip + .section { margin-top: var(--s-6); }
+
+  /* panel head */
+  .ik-panel { height: 100%; }
+  .ik-ph {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+    min-height: 52px; padding: 12px 0; border-bottom: 1px solid var(--n-line); flex-wrap: wrap;
+  }
+  .ik-pt { margin: 0; font-size: var(--fs-15); font-weight: var(--fw-semi); letter-spacing: -.01em; color: var(--t-1); min-width: 0; }
+  .ik-sub { font-weight: var(--fw-regular); color: var(--t-4); font-size: var(--fs-12); margin-left: 6px; }
+  .ik-more { font-size: var(--fs-12); white-space: nowrap; }
+  .ik-empty { border: 0; background: none; }
+  .ik-chip { height: 18px; padding: 0 6px; font-size: 10.5px; color: var(--t-3); }
+  .ik-chip.is-new { color: var(--signal-text); border-color: var(--signal-line); background: var(--signal-wash); }
+  .ik-tags { display: inline-flex; align-items: center; gap: 4px; }
+
+  /* tables: a bounded box (never the page) scrolls; sticky head; row hover inset */
+  .ik-tbl { max-width: 100%; overflow-x: auto; }
+  .ik-tbl.is-tall { max-height: 620px; overflow: auto; overscroll-behavior: contain; }
+  .ik-t tbody tr:hover > td { background: rgba(255, 255, 255, .025); }
+  .ik-t td a:not(.ip):not(.rcpt-n) { color: var(--t-1); text-decoration: none; }
+  .ik-t td a:not(.ip):not(.rcpt-n):hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ik-t td.num { color: var(--t-1); }
+  .ik-t .ik-wide { width: 58%; }
+  .ik-t .ik-ex { color: var(--signal-text); font-family: var(--font-mono); font-size: 12px; }
+  .ik-t a.ik-ex { color: var(--signal-text); }
+  .ik-t th[data-sort] button {
+    all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .ik-t th[data-sort] button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ik-t th[data-sort] button::after { content: ""; width: 8px; color: var(--t-5); }
+  .ik-t th[aria-sort="ascending"] button::after { content: "\2191"; color: var(--t-2); }
+  .ik-t th[aria-sort="descending"] button::after { content: "\2193"; color: var(--t-2); }
+
+  /* tablet and laptop widths (601 to 1279 px): a clipped column keeps a floor, so a busy table does not
+     squeeze it to its padding ("NI" under a header that runs into the next one). Wider screens have
+     the room already; phone cards (600 px down) do not clip. */
+  @media (min-width: 601px) and (max-width: 1279px) {
+    .ik-t th.clip, .ik-t td.clip { min-width: 12ch; }
+  }
+
+  /* phones: each row a compact card. The lead cell (intel_kit marks it ik-lead) is the first line;
+     the other cells follow as short "LABEL value" pairs that wrap, so a row is one or two lines.
+     Nothing scrolls sideways. */
+  @media (max-width: 600px) {
+    .ik-tbl.is-tall { max-height: none; overflow: visible; }
+    .ik-t, .ik-t tbody { display: block; width: auto; }
+    .ik-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    /* the sort buttons intel.js adds stay out of the tab order while the header is out of sight */
+    .ik-t thead th[data-sort] button { visibility: hidden; }
+    .ik-t tr {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px;
+      padding: 9px 0; border-bottom: 1px solid var(--n-line);
+    }
+    .ik-t tr:last-child { border-bottom: 0; }
+    .ik-t td, .ik-t.dense td {
+      display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; width: auto; height: auto;
+      min-width: 0; max-width: 100%; padding: 0; border: 0; text-align: left; white-space: normal;
+      overflow-wrap: anywhere; font-size: var(--fs-12);
+    }
+    .ik-t td:first-child, .ik-t td:last-child { padding-left: 0; padding-right: 0; }
+    .ik-t td::before {
+      content: attr(data-label); font-size: 10px; font-weight: var(--fw-semi);
+      letter-spacing: var(--tr-label); text-transform: uppercase; color: var(--t-4);
+    }
+    .ik-t td[data-label=""]::before { content: none; }
+    .ik-t td.ik-lead { flex: 1 1 100%; font-size: var(--fs-13); }
+    .ik-t td.ik-lead::before { content: none; }
+    .ik-t td:empty { display: none; }
+    .ik-t td.clip, .ik-t td.ik-wide { width: auto; max-width: 100%; overflow: visible; }
+    .ik-t td.clip > * { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .ik-t td.hide-sm { display: none; }
+    .ik-t tbody tr:hover > td:first-child { box-shadow: none; }
+    /* a card with other links: its first line is 40 px of row link, the second the 40 px tall links
+       (see "tap targets" below), so the card is two lines with no gap between them */
+    .ik-t tbody tr:has(> td:not(.ik-lead) a) { row-gap: 0; padding-bottom: 0; }
+    .ik-t tbody tr:has(> td.ik-lead a):has(> td:not(.ik-lead) a) { padding-top: 4px; }
+    .ik-t tbody tr:has(> td.ik-lead a):has(> td:not(.ik-lead) a) > td.ik-lead { align-items: center; min-height: 36px; }
+  }
+
+  /* tap targets on phones (40 px goal). A row is one link to its main target: the first link in the
+     lead cell stretches over the whole row (a ::after, so nothing moves). The row's other links sit
+     above it on a 40 px tall line of their own, so no two links overlap. Desktop is untouched. */
+  @media (max-width: 767px) {
+    .ik-t tbody tr { position: relative; }
+    .ik-t tbody td.ik-lead a:first-of-type::after { content: ""; position: absolute; inset: 0; }
+    .ik-t tbody td:not(.ik-lead) a {
+      position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 40px;
+    }
+    /* a receipt number there is only a digit or two wide: an invisible box either side of it takes
+       the tap, so a near miss does not open the row's link */
+    .ik-t tbody td:not(.ik-lead) a.rcpt-n::after {
+      content: ""; position: absolute; left: -9px; right: -9px; top: 0; bottom: 0;
+    }
+    /* a number in the strip: the whole tile is its receipt link */
+    .ik-strip > .ro { position: relative; }
+    .ik-strip .ro-v > a.rcpt-n::after { content: ""; position: absolute; inset: 0; }
+    /* a tab's count: a clear 40 px tall area around the pill, short of the tab link beside it */
+    a.ik-tab-n { position: relative; }
+    a.ik-tab-n::before { content: ""; position: absolute; inset: -11px -3px; }
+    /* a receipt in a panel title, and a number in a line of text: vertical padding on an inline link
+       grows its tap area to 40 px and moves nothing */
+    .ik-pt > a.rcpt-n { position: relative; z-index: 1; padding-block: 12px; }
+    /* a link in a panel's foot line: 40 px tall, the negative margin keeps the line as it was */
+    .panel-f > a { display: inline-flex; align-items: center; min-height: 40px; margin-block: -10px; }
+  }
+  /* the table (601 to 767 px): rows 40 px tall plus their rule, the links fill their line */
+  @media (min-width: 601px) and (max-width: 767px) {
+    .ik-t.dense td { height: 41px; }
+    .ik-t tbody tr:has(> td:not(.ik-lead) a) > td { padding-top: 0; padding-bottom: 0; }
+  }
+
+  /* phones: a table shows its first rows, then "See all" (a link) or "Show all N" (a closed
+     <details> whose opening shows the rest; :has needs no script). Desktop never shows either. */
+  .ik-seeall, .ik-showall, .ik-tog { display: none; }
+  @media (max-width: 767px) {
+    /* the toggle lines look like every phone toggle (.m-tog in shell.css); the link is .lnk.m-more */
+    .ik-seeall, .ik-showall { display: block; border-top: 1px solid var(--n-line); }
+    .ik-seeall { padding: 0; }
+    .ik-showall > summary { padding: 0; }
+    .ik-showall .ik-sa-less, .ik-showall[open] .ik-sa-more,
+    .ik-tog .ik-sa-less, .ik-tog[open] .ik-sa-more { display: none; }
+    .ik-showall[open] .ik-sa-less, .ik-tog[open] .ik-sa-less { display: inline; }
+    .ik-cap3:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(n+4),
+    .ik-cap5:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(n+6),
+    .ik-cap8:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(n+9),
+    .ik-cap10:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(n+11),
+    .ik-cap15:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(n+16) { display: none; }
+    .ik-cap3:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(3),
+    .ik-cap5:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(5),
+    .ik-cap8:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(8),
+    .ik-cap10:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(10),
+    .ik-cap15:not(:has(> .ik-showall[open])) > .ik-t > tbody > tr:nth-child(15) { border-bottom: 0; }
+    /* a panel that ends in "See all" drops the same link from its head */
+    .ik-panel:has(.ik-seeall) > .ik-ph > .ik-more { display: none; }
+
+    /* a fold (intel_kit.fold_toggle): the block right after the toggle waits until it is opened */
+    .ik-tog { display: block; }
+    .ik-tog:not([open]) + * { display: none; }
+    .ik-tog:not([open]) + .panel-b + .panel-f { display: none; }
+    .ik-panel > .ik-tog > summary { padding: 0; }
+    .ik-panel > .ik-tog[open] { border-bottom: 1px solid var(--n-line); }
+    .panel-b > .ik-tog, .ik-fold-b { margin-top: var(--s-3); }
+    .panel-b > .ik-tog { border-top: 1px solid var(--n-line); }
+
+    /* the number strip is two to a row (.ro-row in shell.css) */
+    .ik-tabs { margin: var(--s-4) 0 var(--s-4); }
+
+    /* a section heading never sits flush on the block above it (the strip, the /campaign charts) */
+    .cp-g2 + .section, .section + .section { margin-top: var(--s-6); }
+    /* a panel head link ("All 2") keeps its place but takes a 40 px tall tap area */
+    .ik-ph > .ik-more { padding: 11px 0; margin: -11px 0; }   /* the negative margin keeps the head line as it was */
+    /* a head that wraps (320 px): the link on the second line clears the title receipt's 12 px padding */
+    .ik-ph { row-gap: 22px; }
+  }
+}
+
+@layer pages {
+  .intel-ov .ph { padding-bottom: 0; }
+  .intel-ov .ik-grid {
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap);
+  }
+  .intel-ov .ik-grid > * { min-width: 0; }
+  .intel-ov .c-12 { grid-column: span 12; }
+  .intel-ov .c-7 { grid-column: span 7; }
+  .intel-ov .c-6 { grid-column: span 6; }
+  .intel-ov .c-5 { grid-column: span 5; }
+
+  /* blocks hold their height while they fill */
+  .intel-ov #ov-visitors .panel-b, .intel-ov #ov-exploits .panel-b,
+  .intel-ov #ov-pairs .panel-b, .intel-ov #ov-campaigns .panel-b { min-height: 250px; }
+
+  /* new this week: two lists side by side */
+  .intel-ov .ik-split2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--gap); }
+  .intel-ov .ik-split2 > div { min-width: 0; }
+  .intel-ov .ik-subh { padding: 12px 0 4px; color: var(--t-4); }
+
+  /* campaigns as related rows */
+  .intel-ov .ik-camps { list-style: none; margin: 0; padding: 0; }
+  .intel-ov .ik-camp {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--n-line);
+  }
+  .intel-ov .ik-camp:first-child { padding-top: 0; }
+  .intel-ov .ik-camp:last-child { border-bottom: 0; padding-bottom: 0; }
+  .intel-ov .ik-camp .rel-k {
+    font: var(--fw-semi) 10px/1 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--t-4);
+    text-align: center; border: 1px solid var(--n-line-strong); border-radius: 4px; padding: 4px 0;
+  }
+  .intel-ov .ik-camp .rel-t { color: var(--t-1); min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 3px; }
+  .intel-ov .ik-camp .rel-t a { color: var(--t-1); text-decoration: none; }
+  .intel-ov .ik-camp .rel-t a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .intel-ov .ik-camp small { color: var(--t-4); font-size: var(--fs-12); }
+  .intel-ov .ik-phase { font-size: var(--fs-12); color: var(--t-2); white-space: nowrap; }
+  .intel-ov .ik-phase::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--viz-2); margin-right: 7px; vertical-align: 1px;
+  }
+  .intel-ov .ik-phase.is-signal::before { background: var(--signal-text); }
+  .intel-ov .ik-phase.is-shell::before { background: var(--shell); }
+  .intel-ov .ik-conf { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: var(--fs-12); }
+  .intel-ov .ik-conf .rcpt-n { color: var(--t-1); min-width: 2ch; text-align: right; }
+  .intel-ov .ik-meter { display: inline-flex; gap: 2px; }
+  .intel-ov .ik-meter i { width: 3px; height: 12px; border-radius: 1px; background: var(--n-4); }
+  .intel-ov .ik-meter i.on { background: var(--t-2); }
+
+  /* protocol mix */
+  .intel-ov .ik-total { margin: 0 0 12px; color: var(--t-3); font-size: var(--fs-12); }
+  .intel-ov .ik-total .rcpt-n { color: var(--t-1); font-size: var(--fs-15); font-weight: var(--fw-semi); }
+  .intel-ov .ik-svc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .intel-ov .ik-svc li {
+    display: grid; grid-template-columns: 96px minmax(0, 1fr) 72px 48px; gap: 10px; align-items: center;
+    font-size: var(--fs-12);
+  }
+  .intel-ov .ik-svc-n { text-align: right; color: var(--t-1); }
+  .intel-ov .ik-svc-s { text-align: right; }
+  .intel-ov .ik-svc-p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .intel-ov .ik-bar { display: block; width: 100%; height: 6px; }
+  .intel-ov .ik-bar-bg { fill: var(--n-3); }
+  .intel-ov .ik-bar-v { fill: var(--viz-3); }
+
+  /* the week by hour: the SVG scales with its box, so its height is reserved by its aspect */
+  .intel-ov .ik-heat-box { width: 100%; aspect-ratio: 414 / 128; }
+  .intel-ov .ik-heat { display: block; width: 100%; height: 100%; }
+  .intel-ov .ik-heat-ax { fill: var(--t-4); font: 9px var(--font-mono); }
+  .intel-ov .hl0 { fill: var(--n-3); background: var(--n-3); }
+  .intel-ov .hl1 { fill: color-mix(in srgb, var(--signal-text) 22%, var(--n-3)); background: color-mix(in srgb, var(--signal-text) 22%, var(--n-3)); }
+  .intel-ov .hl2 { fill: color-mix(in srgb, var(--signal-text) 40%, var(--n-3)); background: color-mix(in srgb, var(--signal-text) 40%, var(--n-3)); }
+  .intel-ov .hl3 { fill: color-mix(in srgb, var(--signal-text) 60%, var(--n-3)); background: color-mix(in srgb, var(--signal-text) 60%, var(--n-3)); }
+  .intel-ov .hl4 { fill: color-mix(in srgb, var(--signal-text) 80%, var(--n-3)); background: color-mix(in srgb, var(--signal-text) 80%, var(--n-3)); }
+  .intel-ov .hl5 { fill: var(--signal-text); background: var(--signal-text); }
+  .intel-ov .ik-heat-key { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--fs-12); color: var(--t-3); flex-wrap: wrap; }
+  .intel-ov .ik-heat-lg { display: inline-flex; gap: 2px; }
+  .intel-ov .ik-heat-lg i { width: 10px; height: 10px; border-radius: 2px; }
+  .intel-ov .sp { flex: 1; }
+
+  @media (max-width: 1200px) {
+    .intel-ov .c-7, .intel-ov .c-5 { grid-column: span 12; }
+    .intel-ov .ik-split2 { grid-template-columns: minmax(0, 1fr); }
+    .intel-ov .ik-split2 > div + div { border-left: 0; border-top: 1px solid var(--n-line); }
+  }
+  @media (max-width: 900px) {
+    .intel-ov .c-6 { grid-column: span 12; }
+    .intel-ov #ov-visitors .panel-b, .intel-ov #ov-exploits .panel-b,
+    .intel-ov #ov-pairs .panel-b, .intel-ov #ov-campaigns .panel-b { min-height: 0; }
+  }
+  /* phones: the panels keep their head, their first rows and a "See all"; the explanatory foot
+     lines stay on the full tabs and on desktop (the campaign caveat stays everywhere) */
+  @media (max-width: 767px) {
+    .intel-ov #ov-new .panel-f, .intel-ov #ov-visitors .panel-f, .intel-ov #ov-exploits .panel-f,
+    .intel-ov #ov-pairs .panel-f, .intel-ov #ov-services .panel-f, .intel-ov #ov-heat .panel-f { display: none; }
+    .intel-ov .ik-subh { padding: 10px 0 2px; }
+    .intel-ov .ik-svc { gap: 6px; }
+    /* a campaign row is one link to the campaign; its confidence receipt sits above it, 40 px tall */
+    .intel-ov .ik-camp { position: relative; }
+    .intel-ov .ik-camp .rel-t a::after { content: ""; position: absolute; inset: 0; }
+    .intel-ov .ik-camp .ik-conf .rcpt-n {
+      position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: flex-end;
+      min-height: 40px;
+    }
+  }
+  @media (max-width: 560px) {
+    .intel-ov .ro-row > .ro { padding: 10px 14px; }
+    .intel-ov .ro-v { font-size: var(--fs-18); }
+    .intel-ov .ik-camp { grid-template-columns: 44px minmax(0, 1fr); }
+    .intel-ov .ik-camp .ik-conf { grid-column: 2; }
+    .intel-ov .ik-svc li { grid-template-columns: 80px minmax(0, 1fr) 64px; }
+    .intel-ov .ik-svc-s { display: none; }
+  }
+}

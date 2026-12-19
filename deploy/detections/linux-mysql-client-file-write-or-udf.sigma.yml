@@ -1,0 +1,45 @@
+title: MySQL client writes a file with a query or installs a user-defined function
+id: f7ace11e-502b-4280-a623-085a1330c443
+status: experimental
+description: >
+  Basis: the MySQL decoy (uninvited/mysqlpot.py, statement tagging in uninvited/sqlcommon.py) tags INTO OUTFILE
+  and INTO DUMPFILE as a file write (the web shell route), CREATE FUNCTION ... SONAME and the common UDF names
+  as a function load (the command execution route), and answers both with the privilege errors a hardened
+  server gives. On a real server with the file privilege and a writable plugin directory they work, and the
+  query often arrives on the mysql client's own command line. Written from what the decoy models, emulated
+  and not run in a real SIEM.
+author: Uninvited
+date: 2026-12-12
+references:
+  - docs/DECOYS.md
+tags:
+  - attack.persistence
+  - attack.t1505.003
+  - attack.execution
+  - attack.t1059
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  client:
+    Image|endswith:
+      - '/mysql'
+      - '/mariadb'
+  write:
+    CommandLine|contains:
+      - 'into outfile'
+      - 'into dumpfile'
+  udf:
+    CommandLine|contains:
+      - 'sys_exec'
+      - 'sys_eval'
+      - 'lib_mysqludf'
+      - ' soname '
+  condition: client and (write or udf)
+falsepositives:
+  - Exports with INTO OUTFILE are a normal administrator task. The rule is medium for that reason; raise it when the parent is a web server or a service account, or the folder is a web root.
+level: medium
+fields:
+  - User
+  - ParentImage
+  - CommandLine
