@@ -1,0 +1,9 @@
+# Not secrets. Every value below is invented: bait the decoys plant for visitors to find,
+# or a sample string in a test. One line per finding, as the scanner prints its fingerprint.
+0f32e631e9f024d7e964ec0d83b47f541f152399:tests/test_routes.py:generic-api-key:33
+0f32e631e9f024d7e964ec0d83b47f541f152399:tests/test_routes.py:generic-api-key:58
+0f32e631e9f024d7e964ec0d83b47f541f152399:tests/test_stage97_detections.py:curl-auth-user:250
+0f32e631e9f024d7e964ec0d83b47f541f152399:tests/test_mssqlpot.py:generic-api-key:146
+0f32e631e9f024d7e964ec0d83b47f541f152399:uninvited/cloudpot.py:generic-api-key:103
+0f32e631e9f024d7e964ec0d83b47f541f152399:uninvited/winshell.py:generic-api-key:161
+0f32e631e9f024d7e964ec0d83b47f541f152399:uninvited/winshell.py:generic-api-key:162
