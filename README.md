@@ -10,6 +10,14 @@ visitor sends is ever executed.
 
 See it running: **https://uninvitedintel.com**
 
+![The home page: a live count of recorded events, the last minute as a timeline, and the newest logins and commands](docs/screenshots/home.png)
+
+| Live | Intel | Feeds |
+|---|---|---|
+| ![Each event as it arrives, placed on a globe beside the event stream](docs/screenshots/live.png) | ![Visitors, campaigns, exploits and the paths they ask for](docs/screenshots/intel.png) | ![The published lists and how to load them](docs/screenshots/feeds.png) |
+
+*The live site on 19 December 2026. Addresses shown are visitors to the decoys, as the site publishes them.*
+
 ## What makes it different
 
 Most honeypots stop at the log. This one publishes the result, and tries to make the result trustworthy. An address only goes
